@@ -29,3 +29,18 @@ def viewer_2d(request, survey_id):
         "can_save_measurement": can_save_measurement(request.user, survey),
     }
     return render(request, "viewers/viewer_2d.html", context)
+
+
+@login_required
+def viewer_3d(request, survey_id):
+    survey = get_object_or_404(DroneSurvey, pk=survey_id)
+    if not can_view_survey(request.user, survey):
+        raise PermissionDenied
+    if not survey.model_glb_path:
+        raise PermissionDenied
+
+    context = {
+        "survey": survey,
+        "model_url": reverse("processing:download_model", args=[survey.id]),
+    }
+    return render(request, "viewers/viewer_3d.html", context)

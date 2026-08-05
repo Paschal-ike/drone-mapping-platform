@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}3D Model &middot; {{ survey.name }} &middot; {{ SITE_NAME }}{% endblock %}
+{% block extra_head %}
+<style>
+  #viewer3d-container {
+    height: 65vh;
+    border-radius: 0.375rem;
+    background: #14181d;
+    position: relative;
+    overflow: hidden;
+  }
+  #viewer3d-container:fullscreen { border-radius: 0; height: 100vh; }
+  #viewer3d-status {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: #e9ecef;
+    font-size: 0.9rem;
+  }
+  #viewer3d-container canvas { display: block; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+{% endblock %}
+{% block content %}
+<nav style="--bs-breadcrumb-divider: '/';" aria-label="breadcrumb">
+  <ol class="breadcrumb mb-1">
+    <li class="breadcrumb-item"><a href="{% url 'projects:project_list' %}">Projects</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'projects:project_detail' survey.site.project.pk %}">{{ survey.site.project.name }}</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'projects:site_detail' survey.site.pk %}">{{ survey.site.name }}</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'surveys:survey_detail' survey.pk %}">{{ survey.name }}</a></li>
+    <li class="breadcrumb-item active">3D Model</li>
+  </ol>
+</nav>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 mb-0">3D Model — {{ survey.name }}</h1>
+  <button type="button" id="viewer3d-fullscreen" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrows-fullscreen me-1"></i>Fullscreen
+  </button>
+</div>
+
+<div class="card border-0 shadow-sm mb-3">
+  <div class="card-body p-2">
+    <div id="viewer3d-container">
+      <div id="viewer3d-status">Loading model&hellip;</div>
+    </div>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-body">
+    <h2 class="h6 mb-3">Metadata</h2>
+    <dl class="row mb-0">
+      <dt class="col-sm-3">Survey</dt><dd class="col-sm-9">{{ survey.name }}</dd>
+      <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-light status-badge">{{ survey.get_status_display }}</span></dd>
+      <dt class="col-sm-3">Flown</dt><dd class="col-sm-9">{{ survey.flown_at|default:"—" }}</dd>
+      <dt class="col-sm-3">Source images</dt><dd class="col-sm-9">{{ survey.uploaded_files.count }}</dd>
+      <dt class="col-sm-3">Processed</dt><dd class="col-sm-9">{{ survey.processing_job.finished_at|default:"—" }}</dd>
+      <dt class="col-sm-3">Model stats</dt><dd class="col-sm-9" id="viewer3d-stats">—</dd>
+    </dl>
+  </div>
+</div>
+
+<div id="viewer3d-config" data-model-url="{{ model_url }}"></div>
+{% endblock %}
+{% block extra_scripts %}
+{% load static %}
+<script type="module" src="{% static 'js/viewer_3d.js' %}"></script>
+{% endblock %}

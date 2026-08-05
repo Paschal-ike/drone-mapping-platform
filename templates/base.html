@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 {% include "partials/_head.html" %}
+<title>{% block title %}{{ SITE_NAME }}{% endblock %}</title>
+{% block extra_head %}{% endblock %}
 </head>
 <body>
 <nav class="navbar navbar-dark app-navbar px-3">
