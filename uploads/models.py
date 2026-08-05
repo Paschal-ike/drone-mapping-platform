@@ -21,6 +21,13 @@ class UploadedFile(TimeStampedModel):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="uploaded_files"
     )
 
+    # Populated by processing.services.do_extract_metadata / do_generate_previews.
+    preview_path = models.CharField(max_length=500, blank=True)
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    altitude_meters = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
+    captured_at = models.DateTimeField(null=True, blank=True)
+
     class Meta:
         ordering = ["original_filename"]
 

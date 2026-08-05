@@ -120,6 +120,7 @@ CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_TASK_TRACK_STARTED = True
 CELERY_TIMEZONE = TIME_ZONE
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 
 # ---------------------------------------------------------------------------
 # Django REST Framework / drf-spectacular
@@ -157,3 +158,10 @@ ALLOWED_UPLOAD_EXTENSIONS = [".jpg", ".jpeg", ".png", ".tif", ".tiff", ".dng"]
 
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # 10MB — files stream to disk beyond this
 FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
+
+# ---------------------------------------------------------------------------
+# Processing pipeline
+# ---------------------------------------------------------------------------
+# Swap for a real photogrammetry engine (e.g. one wrapping OpenDroneMap) by
+# pointing this at a class implementing processing.engines.ProcessingEngine.
+PROCESSING_ENGINE = env("PROCESSING_ENGINE", default="processing.engines.StubEngine")

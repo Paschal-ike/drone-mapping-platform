@@ -1,3 +1,69 @@
-from django.shortcuts import render
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, redirect
+from django.views.decorators.http import require_POST
 
-# Create your views here.
+from common.storage import stream_private_file
+from processing import services
+from processing.permissions import can_view_processing
+from surveys.models import DroneSurvey
+
+
+@login_required
+@require_POST
+def start_processing_view(request, survey_id):
+    survey = get_object_or_404(DroneSurvey, pk=survey_id)
+    try:
+        services.start_processing(survey=survey, actor=request.user)
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+    else:
+        messages.success(request, "Processing started.")
+    return redirect("surveys:survey_detail", pk=survey.pk)
+
+
+@login_required
+def processing_status(request, survey_id):
+    survey = get_object_or_404(DroneSurvey, pk=survey_id)
+    if not can_view_processing(request.user, survey):
+        raise PermissionDenied
+
+    job = getattr(survey, "processing_job", None)
+    if job is None:
+        return JsonResponse({"status": "not_started", "current_step": "", "progress_percent": 0, "error_message": "", "logs": []})
+
+    logs = [
+        {"step": entry.step, "level": entry.level, "message": entry.message, "created_at": entry.created_at.isoformat()}
+        for entry in job.logs.order_by("-created_at")[:20]
+    ]
+    return JsonResponse(
+        {
+            "status": job.status,
+            "current_step": job.current_step,
+            "progress_percent": job.progress_percent,
+            "error_message": job.error_message,
+            "logs": list(reversed(logs)),
+        }
+    )
+
+
+@login_required
+def download_orthomosaic(request, survey_id):
+    survey = get_object_or_404(DroneSurvey, pk=survey_id)
+    if not can_view_processing(request.user, survey):
+        raise PermissionDenied
+    if not survey.orthomosaic_path:
+        raise PermissionDenied
+    return stream_private_file(survey.orthomosaic_path, download_name=f"{survey.name}-orthomosaic.jpg", content_type="image/jpeg")
+
+
+@login_required
+def download_model(request, survey_id):
+    survey = get_object_or_404(DroneSurvey, pk=survey_id)
+    if not can_view_processing(request.user, survey):
+        raise PermissionDenied
+    if not survey.model_glb_path:
+        raise PermissionDenied
+    return stream_private_file(survey.model_glb_path, download_name=f"{survey.name}-model.glb", content_type="model/gltf-binary")

@@ -22,6 +22,10 @@ class DroneSurvey(TimeStampedModel):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="surveys_created"
     )
 
+    # Populated by processing.services.do_run_reconstruction — paths relative to PRIVATE_MEDIA_ROOT.
+    orthomosaic_path = models.CharField(max_length=500, blank=True)
+    model_glb_path = models.CharField(max_length=500, blank=True)
+
     class Meta:
         ordering = ["-created_at"]
         verbose_name = "drone survey"
