@@ -25,6 +25,16 @@
       <a class="nav-link {% if request.resolver_match.app_name == 'projects' %}active{% endif %}" href="{% url 'projects:dashboard' %}">
         <i class="bi bi-grid-1x2 me-2"></i>Dashboard
       </a>
+      <a class="nav-link {% if request.resolver_match.url_name == 'profile' %}active{% endif %}" href="{% url 'accounts:profile' %}">
+        <i class="bi bi-person me-2"></i>My Profile
+      </a>
+      {% if user.is_administrator %}
+        <hr class="my-2">
+        <div class="text-uppercase text-muted small px-2 mb-1" style="font-size: 0.7rem;">Administration</div>
+        <a class="nav-link" href="{% url 'admin:index' %}">
+          <i class="bi bi-shield-lock me-2"></i>Site Admin
+        </a>
+      {% endif %}
     </nav>
   </aside>
   {% endif %}

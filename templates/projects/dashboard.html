@@ -4,8 +4,30 @@
 <h1 class="h4 mb-1">Welcome, {{ user.get_full_name|default:user.username }}</h1>
 <p class="text-muted">{{ SITE_NAME }} — construction drone survey management.</p>
 
+<div class="card border-0 shadow-sm mt-4">
+  <div class="card-body">
+    <h2 class="h6 mb-3">
+      <i class="bi bi-kanban me-1"></i>My Projects
+      <span class="badge text-bg-secondary">{{ projects.count }}</span>
+    </h2>
+    {% if projects %}
+      <ul class="list-group list-group-flush">
+        {% for project in projects %}
+          <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+            <span>{{ project.name }}</span>
+            <span class="badge text-bg-light status-badge">{{ project.get_status_display }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="text-muted mb-0">You aren't a member of any projects yet.</p>
+    {% endif %}
+  </div>
+</div>
+
 <div class="alert alert-info mt-4">
   <i class="bi bi-cone-striped me-1"></i>
-  Project, site and survey management is being built out in the next phase.
+  Full project/site/survey creation and management UI lands in the next phase — for now,
+  projects are created and members assigned via the Django admin.
 </div>
 {% endblock %}
