@@ -65,3 +65,18 @@ def download_file(request, pk):
         download_name=uploaded.original_filename,
         content_type=uploaded.content_type or "application/octet-stream",
     )
+
+
+@login_required
+def preview_file(request, pk):
+    uploaded = get_object_or_404(UploadedFile, pk=pk)
+    if not can_download_file(request.user, uploaded):
+        raise PermissionDenied
+    if not uploaded.preview_path:
+        raise PermissionDenied
+    return stream_private_file(
+        uploaded.preview_path,
+        download_name=f"preview-{uploaded.original_filename}",
+        content_type="image/jpeg",
+        disposition="inline",
+    )

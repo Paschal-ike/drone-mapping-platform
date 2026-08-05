@@ -5,6 +5,8 @@ from pathlib import Path
 from django.core.exceptions import PermissionDenied, ValidationError
 
 from accounts.models import User
+from audit.models import AuditLogEntry
+from audit.services import log_event
 from common.storage import resolve_private_path
 from surveys.models import DroneSurvey
 from surveys.services import transition_status
@@ -57,7 +59,16 @@ def ingest_file(*, survey: DroneSurvey, uploaded_file, uploaded_by: User) -> Upl
         uploaded_by=uploaded_by,
     )
 
-    if survey.status == DroneSurvey.Status.DRAFT:
+    if survey.status in {DroneSurvey.Status.DRAFT, DroneSurvey.Status.REJECTED}:
         transition_status(survey=survey, new_status=DroneSurvey.Status.UPLOADING, actor=uploaded_by)
+
+    log_event(
+        actor=uploaded_by,
+        action=AuditLogEntry.Action.UPLOAD,
+        description=f"Uploaded “{record.original_filename}” to survey “{survey.name}”"
+        + (" (duplicate)" if record.is_duplicate else ""),
+        target=record,
+        project=survey.project,
+    )
 
     return record

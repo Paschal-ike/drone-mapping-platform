@@ -1,13 +1,14 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 
 from projects.models import Site
 from surveys import services
 from surveys.forms import DroneSurveyForm
 from surveys.models import DroneSurvey
-from surveys.permissions import can_create_survey, can_edit_survey, can_view_survey
+from surveys.permissions import can_approve_survey, can_create_survey, can_edit_survey, can_view_survey
 
 
 @login_required
@@ -37,9 +38,14 @@ def survey_detail(request, pk):
     survey = get_object_or_404(DroneSurvey, pk=pk)
     if not can_view_survey(request.user, survey):
         raise PermissionDenied
+    uploaded_files = survey.uploaded_files.all()
     context = {
         "survey": survey,
         "can_edit": can_edit_survey(request.user, survey),
+        "can_approve": can_approve_survey(request.user, survey),
+        "upload_count": uploaded_files.count(),
+        "duplicate_count": uploaded_files.filter(is_duplicate=True).count(),
+        "preview_files": uploaded_files.exclude(preview_path="")[:6],
     }
     return render(request, "surveys/survey_detail.html", context)
 
@@ -64,3 +70,34 @@ def survey_edit(request, pk):
     else:
         form = DroneSurveyForm(instance=survey)
     return render(request, "surveys/survey_form.html", {"form": form, "is_new": False, "survey": survey, "site": survey.site})
+
+
+@login_required
+@require_POST
+def survey_approve(request, pk):
+    survey = get_object_or_404(DroneSurvey, pk=pk)
+    try:
+        services.approve_survey(survey=survey, actor=request.user)
+    except PermissionDenied as exc:
+        messages.error(request, str(exc) or "You do not have permission to do that.")
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+    else:
+        messages.success(request, "Survey approved.")
+    return redirect("surveys:survey_detail", pk=survey.pk)
+
+
+@login_required
+@require_POST
+def survey_reject(request, pk):
+    survey = get_object_or_404(DroneSurvey, pk=pk)
+    reason = request.POST.get("reason", "").strip()
+    try:
+        services.reject_survey(survey=survey, reason=reason, actor=request.user)
+    except PermissionDenied as exc:
+        messages.error(request, str(exc) or "You do not have permission to do that.")
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+    else:
+        messages.success(request, "Survey rejected.")
+    return redirect("surveys:survey_detail", pk=survey.pk)

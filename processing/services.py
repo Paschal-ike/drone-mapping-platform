@@ -4,6 +4,8 @@ from django.utils import timezone
 from django.utils.module_loading import import_string
 
 from accounts.models import User
+from audit.models import AuditLogEntry
+from audit.services import log_event
 from common.storage import resolve_private_path
 from processing import exif as exif_utils
 from processing.models import ProcessingJob, ProcessingLog
@@ -37,6 +39,13 @@ def mark_failed(job: ProcessingJob, step: str, message: str) -> None:
     job.finished_at = timezone.now()
     job.save(update_fields=["status", "error_message", "finished_at", "updated_at"])
     log(job, step, message, level=ProcessingLog.Level.ERROR)
+    log_event(
+        actor=job.triggered_by,
+        action=AuditLogEntry.Action.PROCESSING_FAILED,
+        description=f"Processing failed for survey “{job.survey.name}” at step '{step}': {message}",
+        target=job.survey,
+        project=job.survey.project,
+    )
 
 
 def mark_succeeded(job: ProcessingJob) -> None:
@@ -50,7 +59,7 @@ def start_processing(*, survey: DroneSurvey, actor: User) -> ProcessingJob:
     if not can_trigger_processing(actor, survey):
         raise PermissionDenied("You do not have permission to process this survey.")
 
-    if survey.status == DroneSurvey.Status.UPLOADING:
+    if survey.status in {DroneSurvey.Status.UPLOADING, DroneSurvey.Status.PROCESSED}:
         transition_status(survey=survey, new_status=DroneSurvey.Status.PROCESSING, actor=actor)
     elif survey.status != DroneSurvey.Status.PROCESSING:
         raise ValidationError(f"Cannot start processing from status '{survey.status}'.")
@@ -86,6 +95,14 @@ def start_processing(*, survey: DroneSurvey, actor: User) -> ProcessingJob:
     ).apply_async()
     job.celery_task_id = chain_result.id
     job.save(update_fields=["celery_task_id", "updated_at"])
+
+    log_event(
+        actor=actor,
+        action=AuditLogEntry.Action.PROCESSING_STARTED,
+        description=f"Started processing for survey “{survey.name}”.",
+        target=survey,
+        project=survey.project,
+    )
     return job
 
 
@@ -179,3 +196,10 @@ def do_finalize(job: ProcessingJob) -> None:
     transition_status(survey=survey, new_status=DroneSurvey.Status.PROCESSED, actor=actor)
     log(job, "finalize", "Survey marked as processed.")
     mark_succeeded(job)
+    log_event(
+        actor=actor,
+        action=AuditLogEntry.Action.PROCESSING_SUCCEEDED,
+        description=f"Processing succeeded for survey “{survey.name}”.",
+        target=survey,
+        project=survey.project,
+    )

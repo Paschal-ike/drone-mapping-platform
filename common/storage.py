@@ -28,10 +28,15 @@ def resolve_private_path(relative_path: str) -> Path:
     return candidate
 
 
-def stream_private_file(relative_path: str, download_name: str, content_type: str = "application/octet-stream") -> FileResponse:
+def stream_private_file(
+    relative_path: str,
+    download_name: str,
+    content_type: str = "application/octet-stream",
+    disposition: str = "attachment",
+) -> FileResponse:
     absolute_path = resolve_private_path(relative_path)
     if not absolute_path.is_file():
         raise FileNotFoundError(relative_path)
     response = FileResponse(open(absolute_path, "rb"), content_type=content_type)
-    response["Content-Disposition"] = f'attachment; filename="{download_name}"'
+    response["Content-Disposition"] = f'{disposition}; filename="{download_name}"'
     return response

@@ -1,6 +1,9 @@
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.utils import timezone
 
 from accounts.models import User
+from audit.models import AuditLogEntry
+from audit.services import log_event
 from projects.models import Site
 from surveys.models import DroneSurvey
 from surveys.permissions import can_approve_survey, can_create_survey, can_edit_survey
@@ -15,7 +18,7 @@ ALLOWED_TRANSITIONS: dict[str, set[str]] = {
     Status.DRAFT: {Status.UPLOADING},
     Status.UPLOADING: {Status.PROCESSING, Status.DRAFT},
     Status.PROCESSING: {Status.PROCESSED, Status.DRAFT},
-    Status.PROCESSED: {Status.APPROVED, Status.REJECTED},
+    Status.PROCESSED: {Status.APPROVED, Status.REJECTED, Status.PROCESSING},
     Status.REJECTED: {Status.UPLOADING},
     Status.APPROVED: set(),
 }
@@ -52,4 +55,33 @@ def transition_status(*, survey: DroneSurvey, new_status: str, actor: User) -> D
 
     survey.status = new_status
     survey.save(update_fields=["status", "updated_at"])
+    return survey
+
+
+def approve_survey(*, survey: DroneSurvey, actor: User) -> DroneSurvey:
+    survey = transition_status(survey=survey, new_status=Status.APPROVED, actor=actor)
+    log_event(
+        actor=actor,
+        action=AuditLogEntry.Action.SURVEY_APPROVED,
+        description=f"Approved survey “{survey.name}”.",
+        target=survey,
+        project=survey.project,
+    )
+    return survey
+
+
+def reject_survey(*, survey: DroneSurvey, reason: str, actor: User) -> DroneSurvey:
+    survey = transition_status(survey=survey, new_status=Status.REJECTED, actor=actor)
+    if reason:
+        timestamp = timezone.now().strftime("%Y-%m-%d %H:%M")
+        entry = f"[Rejected {timestamp} by {actor}]: {reason}"
+        survey.notes = f"{survey.notes}\n\n{entry}" if survey.notes else entry
+        survey.save(update_fields=["notes", "updated_at"])
+    log_event(
+        actor=actor,
+        action=AuditLogEntry.Action.SURVEY_REJECTED,
+        description=f"Rejected survey “{survey.name}”: {reason}",
+        target=survey,
+        project=survey.project,
+    )
     return survey

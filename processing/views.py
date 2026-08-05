@@ -56,7 +56,12 @@ def download_orthomosaic(request, survey_id):
         raise PermissionDenied
     if not survey.orthomosaic_path:
         raise PermissionDenied
-    return stream_private_file(survey.orthomosaic_path, download_name=f"{survey.name}-orthomosaic.jpg", content_type="image/jpeg")
+    return stream_private_file(
+        survey.orthomosaic_path,
+        download_name=f"{survey.name}-orthomosaic.jpg",
+        content_type="image/jpeg",
+        disposition="inline",
+    )
 
 
 @login_required
