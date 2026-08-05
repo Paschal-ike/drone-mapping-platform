@@ -134,15 +134,15 @@
       <img src="{% url 'processing:download_orthomosaic' survey.pk %}" class="img-fluid rounded border mb-2" style="max-height: 320px;" alt="Orthomosaic preview">
     </a>
     <div class="d-flex gap-2">
-      <a href="{% url 'processing:download_orthomosaic' survey.pk %}" target="_blank" class="btn btn-sm btn-outline-primary">
-        <i class="bi bi-image me-1"></i>View Orthomosaic
+      <a href="{% url 'viewers:viewer_2d' survey.pk %}" class="btn btn-sm btn-primary">
+        <i class="bi bi-map me-1"></i>Open 2D Map
       </a>
       <a href="{% url 'processing:download_model' survey.pk %}" class="btn btn-sm btn-outline-primary">
         <i class="bi bi-box me-1"></i>Download 3D Model
       </a>
     </div>
     <p class="text-muted small mt-2 mb-0">
-      In-browser 2D map and 3D model viewers land in the next phases — for now the generated assets can be viewed/downloaded directly.
+      The in-browser 3D model viewer lands in the next phase — for now the GLB can be downloaded directly.
     </p>
   </div>
 </div>
