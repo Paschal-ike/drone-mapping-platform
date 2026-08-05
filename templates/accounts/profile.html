@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}My Profile &middot; {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="h4 mb-4">My Profile</h1>
+<div class="card border-0 shadow-sm" style="max-width: 480px;">
+  <div class="card-body">
+    <dl class="row mb-0">
+      <dt class="col-4 text-muted">Username</dt>
+      <dd class="col-8">{{ user.username }}</dd>
+      <dt class="col-4 text-muted">Full name</dt>
+      <dd class="col-8">{{ user.get_full_name|default:"—" }}</dd>
+      <dt class="col-4 text-muted">Email</dt>
+      <dd class="col-8">{{ user.email|default:"—" }}</dd>
+      <dt class="col-4 text-muted">Role</dt>
+      <dd class="col-8"><span class="badge text-bg-secondary status-badge">{{ user.get_role_display }}</span></dd>
+    </dl>
+  </div>
+</div>
+{% endblock %}

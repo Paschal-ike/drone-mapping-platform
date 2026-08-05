@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Dashboard &middot; {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="h4 mb-1">Welcome, {{ user.get_full_name|default:user.username }}</h1>
+<p class="text-muted">{{ SITE_NAME }} — construction drone survey management.</p>
+
+<div class="alert alert-info mt-4">
+  <i class="bi bi-cone-striped me-1"></i>
+  Project, site and survey management is being built out in the next phase.
+</div>
+{% endblock %}
