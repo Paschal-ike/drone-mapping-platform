@@ -22,8 +22,11 @@
   {% if user.is_authenticated %}
   <aside class="app-sidebar py-3 px-2">
     <nav class="nav flex-column gap-1">
-      <a class="nav-link {% if request.resolver_match.app_name == 'projects' %}active{% endif %}" href="{% url 'projects:dashboard' %}">
+      <a class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'projects:dashboard' %}">
         <i class="bi bi-grid-1x2 me-2"></i>Dashboard
+      </a>
+      <a class="nav-link {% if request.resolver_match.app_name == 'projects' and request.resolver_match.url_name != 'dashboard' %}active{% endif %}" href="{% url 'projects:project_list' %}">
+        <i class="bi bi-kanban me-2"></i>Projects
       </a>
       <a class="nav-link {% if request.resolver_match.url_name == 'profile' %}active{% endif %}" href="{% url 'accounts:profile' %}">
         <i class="bi bi-person me-2"></i>My Profile

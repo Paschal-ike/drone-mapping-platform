@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}{% if is_new %}New Survey{% else %}Edit Survey{% endif %} &middot; {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<nav style="--bs-breadcrumb-divider: '/';" aria-label="breadcrumb">
+  <ol class="breadcrumb mb-1">
+    <li class="breadcrumb-item"><a href="{% url 'projects:project_list' %}">Projects</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'projects:project_detail' site.project.pk %}">{{ site.project.name }}</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'projects:site_detail' site.pk %}">{{ site.name }}</a></li>
+    <li class="breadcrumb-item active">{% if is_new %}New Survey{% else %}{{ survey.name }}{% endif %}</li>
+  </ol>
+</nav>
+<h1 class="h4 mb-4">{% if is_new %}New Drone Survey{% else %}Edit Survey{% endif %}</h1>
+<div class="card border-0 shadow-sm" style="max-width: 560px;">
+  <div class="card-body">
+    <form method="post">
+      {% csrf_token %}
+      {% include "partials/_form_fields.html" %}
+      <button type="submit" class="btn btn-primary">{% if is_new %}Create Survey{% else %}Save Changes{% endif %}</button>
+      {% if not is_new %}
+        <a href="{% url 'surveys:survey_detail' survey.pk %}" class="btn btn-outline-secondary">Cancel</a>
+      {% endif %}
+    </form>
+  </div>
+</div>
+{% endblock %}
