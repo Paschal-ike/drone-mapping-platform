@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Upload Files &middot; {{ survey.name }} &middot; {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<nav style="--bs-breadcrumb-divider: '/';" aria-label="breadcrumb">
+  <ol class="breadcrumb mb-1">
+    <li class="breadcrumb-item"><a href="{% url 'projects:project_list' %}">Projects</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'projects:project_detail' survey.site.project.pk %}">{{ survey.site.project.name }}</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'projects:site_detail' survey.site.pk %}">{{ survey.site.name }}</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'surveys:survey_detail' survey.pk %}">{{ survey.name }}</a></li>
+    <li class="breadcrumb-item active">Upload</li>
+  </ol>
+</nav>
+<h1 class="h4 mb-4">Upload Files &middot; {{ survey.name }}</h1>
+
+{% if can_upload %}
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body">
+    <label class="form-label" for="folder-input">Select the drone survey folder</label>
+    <input
+      type="file"
+      id="folder-input"
+      class="form-control"
+      webkitdirectory
+      directory
+      multiple
+      data-upload-url="{% url 'uploads:upload_file' survey.pk %}"
+      data-allowed-extensions=".jpg,.jpeg,.png,.tif,.tiff,.dng"
+    >
+    <div class="form-text">Only image files (.jpg, .jpeg, .png, .tif, .tiff, .dng) are accepted; other files in the folder are skipped automatically.</div>
+  </div>
+</div>
+
+<div id="upload-progress-panel" class="card border-0 shadow-sm mb-4 d-none">
+  <div class="card-body">
+    <h2 class="h6 mb-3">Uploading</h2>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead>
+          <tr><th>File</th><th>Size</th><th>Progress</th><th>Status</th></tr>
+        </thead>
+        <tbody id="upload-progress-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="alert alert-secondary">You do not have permission to upload files to this survey.</div>
+{% endif %}
+
+<div class="card border-0 shadow-sm">
+  <div class="card-body">
+    <h2 class="h6 mb-3">Already Uploaded <span class="badge text-bg-secondary">{{ files.count }}</span></h2>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead>
+          <tr><th>File</th><th>Size</th><th>SHA256</th><th>Status</th><th>Uploaded by</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for f in files %}
+            <tr>
+              <td>{{ f.original_filename }}</td>
+              <td>{{ f.size_bytes|filesizeformat }}</td>
+              <td><code class="small">{{ f.sha256|slice:":12" }}&hellip;</code></td>
+              <td>
+                {% if f.is_duplicate %}
+                  <span class="badge text-bg-warning">Duplicate</span>
+                {% else %}
+                  <span class="badge text-bg-success">OK</span>
+                {% endif %}
+              </td>
+              <td>{{ f.uploaded_by }}</td>
+              <td><a href="{% url 'uploads:download_file' f.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-download"></i></a></td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="6" class="text-center text-muted py-3">No files uploaded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+  <script src="{% static 'js/upload.js' %}"></script>
+{% endblock %}

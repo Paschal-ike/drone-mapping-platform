@@ -1,3 +1,28 @@
+from django.conf import settings
 from django.db import models
 
-# Create your models here.
+from common.models import TimeStampedModel
+
+
+class UploadedFile(TimeStampedModel):
+    survey = models.ForeignKey(
+        "surveys.DroneSurvey", on_delete=models.CASCADE, related_name="uploaded_files"
+    )
+    original_filename = models.CharField(max_length=255)
+    stored_path = models.CharField(max_length=500, help_text="Path relative to PRIVATE_MEDIA_ROOT")
+    size_bytes = models.BigIntegerField()
+    sha256 = models.CharField(max_length=64, db_index=True)
+    content_type = models.CharField(max_length=100, blank=True)
+    is_duplicate = models.BooleanField(default=False)
+    duplicate_of = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="duplicates"
+    )
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="uploaded_files"
+    )
+
+    class Meta:
+        ordering = ["original_filename"]
+
+    def __str__(self) -> str:
+        return self.original_filename

@@ -1,3 +1,67 @@
-from django.shortcuts import render
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
+from django.views.decorators.http import require_POST
 
-# Create your views here.
+from common.storage import stream_private_file
+from surveys.models import DroneSurvey
+from surveys.permissions import can_view_survey
+from uploads import selectors, services
+from uploads.models import UploadedFile
+from uploads.permissions import can_download_file, can_upload_to_survey
+
+
+@login_required
+def upload_page(request, survey_id):
+    survey = get_object_or_404(DroneSurvey, pk=survey_id)
+    if not can_view_survey(request.user, survey):
+        raise PermissionDenied
+    context = {
+        "survey": survey,
+        "files": selectors.files_for_survey(survey),
+        "can_upload": can_upload_to_survey(request.user, survey),
+    }
+    return render(request, "uploads/upload.html", context)
+
+
+@login_required
+@require_POST
+def upload_file(request, survey_id):
+    survey = get_object_or_404(DroneSurvey, pk=survey_id)
+    if not can_upload_to_survey(request.user, survey):
+        raise PermissionDenied
+
+    uploaded = request.FILES.get("file")
+    if not uploaded:
+        return JsonResponse({"error": "No file provided."}, status=400)
+
+    try:
+        record = services.ingest_file(survey=survey, uploaded_file=uploaded, uploaded_by=request.user)
+    except ValidationError as exc:
+        return JsonResponse({"error": "; ".join(exc.messages)}, status=400)
+
+    return JsonResponse(
+        {
+            "id": record.id,
+            "filename": record.original_filename,
+            "size_bytes": record.size_bytes,
+            "sha256": record.sha256,
+            "is_duplicate": record.is_duplicate,
+            "download_url": reverse("uploads:download_file", args=[record.id]),
+        },
+        status=201,
+    )
+
+
+@login_required
+def download_file(request, pk):
+    uploaded = get_object_or_404(UploadedFile, pk=pk)
+    if not can_download_file(request.user, uploaded):
+        raise PermissionDenied
+    return stream_private_file(
+        uploaded.stored_path,
+        download_name=uploaded.original_filename,
+        content_type=uploaded.content_type or "application/octet-stream",
+    )

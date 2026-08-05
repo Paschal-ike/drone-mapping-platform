@@ -15,24 +15,44 @@
     <span class="badge text-bg-light status-badge">{{ survey.get_status_display }}</span>
     {% if survey.flown_at %}<span class="text-muted small ms-2">Flown {{ survey.flown_at }}</span>{% endif %}
   </div>
-  {% if can_edit %}
-    <a href="{% url 'surveys:survey_edit' survey.pk %}" class="btn btn-outline-secondary btn-sm">
-      <i class="bi bi-pencil me-1"></i>Edit
-    </a>
-  {% endif %}
+  <div class="d-flex gap-2">
+    {% if can_edit %}
+      <a href="{% url 'uploads:upload_page' survey.pk %}" class="btn btn-primary btn-sm">
+        <i class="bi bi-cloud-upload me-1"></i>Upload Files
+      </a>
+      <a href="{% url 'surveys:survey_edit' survey.pk %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-pencil me-1"></i>Edit
+      </a>
+    {% endif %}
+  </div>
 </div>
 
-<div class="card border-0 shadow-sm" style="max-width: 640px;">
-  <div class="card-body">
-    <h2 class="h6">Notes</h2>
-    <p class="text-muted mb-0">{{ survey.notes|default:"No notes yet." }}</p>
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <h2 class="h6">Notes</h2>
+        <p class="text-muted mb-0">{{ survey.notes|default:"No notes yet." }}</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <h2 class="h6 mb-2">Uploaded Files</h2>
+        <p class="mb-2">
+          <span class="fs-4 fw-semibold">{{ survey.uploaded_files.count }}</span>
+          <span class="text-muted">file{{ survey.uploaded_files.count|pluralize }}</span>
+        </p>
+        <a href="{% url 'uploads:upload_page' survey.pk %}" class="btn btn-sm btn-outline-primary">View / Upload</a>
+      </div>
+    </div>
   </div>
 </div>
 
 <div class="alert alert-info mt-4">
   <i class="bi bi-cone-striped me-1"></i>
-  Upload and processing come online in the next phases — this survey will
-  move from Draft through Uploading, Processing, and Processed automatically
-  once that pipeline is built.
+  Processing comes online in the next phase — once files are uploaded, this
+  survey will move from Uploading through Processing to Processed automatically.
 </div>
 {% endblock %}
