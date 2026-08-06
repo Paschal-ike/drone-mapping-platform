@@ -1,3 +1,6 @@
+import mimetypes
+from pathlib import Path
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -56,10 +59,12 @@ def download_orthomosaic(request, survey_id):
         raise PermissionDenied
     if not survey.orthomosaic_path:
         raise PermissionDenied
+    ext = Path(survey.orthomosaic_path).suffix
+    content_type = mimetypes.guess_type(survey.orthomosaic_path)[0] or "application/octet-stream"
     return stream_private_file(
         survey.orthomosaic_path,
-        download_name=f"{survey.name}-orthomosaic.jpg",
-        content_type="image/jpeg",
+        download_name=f"{survey.name}-orthomosaic{ext}",
+        content_type=content_type,
         disposition="inline",
     )
 

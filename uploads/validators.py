@@ -4,7 +4,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from PIL import Image, UnidentifiedImageError
 
-from common.geotiff import read_geotiff_bounds
+from common.geotiff import ensure_safe_to_decode, read_geotiff_bounds
 from common.glb import is_valid_glb
 
 
@@ -33,6 +33,10 @@ def classify_and_verify(path: Path) -> str:
         try:
             with Image.open(path) as img:
                 img.verify()
+            # verify() invalidates the image for further use, so re-open —
+            # reading .size is cheap (just the header, no pixel decode).
+            with Image.open(path) as img:
+                ensure_safe_to_decode(img.size)
         except (UnidentifiedImageError, OSError) as exc:
             raise ValidationError("File does not appear to be a valid TIFF image.") from exc
         if read_geotiff_bounds(path) is None:

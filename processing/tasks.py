@@ -14,7 +14,10 @@ def _run_step(job_id, step_name, step_fn):
         step_fn(job)
     except Exception as exc:
         logger.exception("Processing step '%s' failed for job %s", step_name, job_id)
-        services.mark_failed(job, step_name, str(exc))
+        # Some exceptions (bare MemoryError, for one) carry no message text,
+        # which would otherwise leave error_message empty and unhelpful.
+        message = str(exc) or type(exc).__name__
+        services.mark_failed(job, step_name, message)
         raise
     return job_id
 

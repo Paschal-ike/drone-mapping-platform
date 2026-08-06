@@ -8,7 +8,7 @@ from django.utils.module_loading import import_string
 from accounts.models import User
 from audit.models import AuditLogEntry
 from audit.services import log_event
-from common.geotiff import read_geotiff_bounds, render_geotiff_to_jpeg
+from common.geotiff import read_geotiff_bounds, render_geotiff_to_png
 from common.storage import resolve_private_path
 from processing.models import ProcessingJob, ProcessingLog
 from processing.permissions import can_trigger_processing
@@ -114,10 +114,6 @@ def do_build_orthomosaic(job: ProcessingJob) -> None:
     survey = job.survey
     mark_running(job, "orthomosaic")
 
-    orthomosaic_relative = f"surveys/{survey.id}/orthomosaic.jpg"
-    orthomosaic_absolute = resolve_private_path(orthomosaic_relative)
-    orthomosaic_absolute.parent.mkdir(parents=True, exist_ok=True)
-
     geotiff_upload = survey.uploaded_files.filter(is_orthomosaic=True).order_by("-created_at").first()
     bounds = None
     if geotiff_upload is not None:
@@ -125,13 +121,19 @@ def do_build_orthomosaic(job: ProcessingJob) -> None:
         bounds = read_geotiff_bounds(geotiff_absolute)
 
     if geotiff_upload is not None and bounds is not None:
-        render_geotiff_to_jpeg(geotiff_absolute, orthomosaic_absolute)
+        # .png, not .jpg: render_geotiff_to_png makes nodata borders
+        # transparent, which JPEG can't represent.
+        orthomosaic_relative = f"surveys/{survey.id}/orthomosaic.png"
+        orthomosaic_absolute = resolve_private_path(orthomosaic_relative)
+        orthomosaic_absolute.parent.mkdir(parents=True, exist_ok=True)
+
+        render_geotiff_to_png(geotiff_absolute, orthomosaic_absolute)
 
         preview_relative = f"surveys/{survey.id}/previews/{geotiff_upload.id}.jpg"
         preview_absolute = resolve_private_path(preview_relative)
         preview_absolute.parent.mkdir(parents=True, exist_ok=True)
         with Image.open(orthomosaic_absolute) as img:
-            thumb = img.copy()
+            thumb = img.convert("RGB")  # drop alpha -- JPEG has no alpha channel
             thumb.thumbnail((400, 400))
             thumb.save(preview_absolute, "JPEG", quality=85)
         geotiff_upload.preview_path = preview_relative
@@ -139,6 +141,10 @@ def do_build_orthomosaic(job: ProcessingJob) -> None:
 
         log(job, "orthomosaic", f"Using georeferenced orthomosaic “{geotiff_upload.original_filename}” (real bounds).")
     else:
+        orthomosaic_relative = f"surveys/{survey.id}/orthomosaic.jpg"
+        orthomosaic_absolute = resolve_private_path(orthomosaic_relative)
+        orthomosaic_absolute.parent.mkdir(parents=True, exist_ok=True)
+
         engine_cls = import_string(settings.PROCESSING_ENGINE)
         engine_cls().generate_orthomosaic(survey, orthomosaic_absolute)
         log(job, "orthomosaic", "No georeferenced orthomosaic uploaded; using placeholder.")

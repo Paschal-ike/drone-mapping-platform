@@ -174,6 +174,18 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 # the decompression-bomb protection entirely rather than just right-size it.
 MAX_IMAGE_PIXELS = env.int("MAX_IMAGE_PIXELS", default=6_000_000_000)
 
+# Separate, much tighter cap: MAX_IMAGE_PIXELS above only guards against
+# obviously-fake/malicious images (a tiny file claiming absurd dimensions);
+# it does not mean fully decoding an image that size into RAM is safe on
+# this machine. Pillow has no streaming/tiled decoder for arbitrary TIFF
+# compression, so rendering a GeoTIFF to a web image needs the whole thing
+# in memory at once (~4 bytes/pixel once converted to RGBA). A file at the
+# old, more permissive limit was observed to crash a worker with
+# MemoryError. Tune this to your machine's available RAM if you hit it
+# with a legitimately large file — it's deliberately conservative by
+# default rather than crash-and-retry-forever.
+MAX_SAFE_DECODE_PIXELS = env.int("MAX_SAFE_DECODE_PIXELS", default=500_000_000)
+
 # ---------------------------------------------------------------------------
 # Processing pipeline
 # ---------------------------------------------------------------------------

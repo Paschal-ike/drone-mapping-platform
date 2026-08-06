@@ -1,16 +1,9 @@
-"""
-Lightweight GeoTIFF handling — enough to recognize a real, already-processed
-orthomosaic (as exported by Pix4D/DroneDeploy/Metashape/WebODM/ODM) and pull
-its geospatial bounds, without a GDAL/rasterio dependency. Pillow can read
-the raw TIFF tag directory; we just interpret the handful of GeoTIFF tags
-ourselves and use pyproj for CRS reprojection when needed.
-
-Deliberately conservative: if we can't confidently resolve an EPSG code for
-the file's CRS, we treat it as "not a usable GeoTIFF" rather than guess.
-"""
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
+from django.conf import settings
+from django.core.exceptions import ValidationError
 from PIL import Image
 from pyproj import Transformer
 from pyproj.exceptions import CRSError
@@ -101,10 +94,41 @@ def read_geotiff_bounds(path: Path) -> GeoTiffBounds | None:
     )
 
 
-def render_geotiff_to_jpeg(source_path: Path, dest_path: Path) -> None:
-    """Downsamples and flattens a (potentially huge, multi-band) GeoTIFF into
-    a browser-displayable JPEG for the Leaflet image overlay."""
+def ensure_safe_to_decode(size: tuple[int, int]) -> None:
+    """
+    Pillow has no streaming/tiled decoder for arbitrary TIFF compression, so
+    rendering one to a web image needs the whole thing decoded into memory
+    at once. Raise before attempting that rather than let the process crash
+    with an unhelpful MemoryError partway through — see MAX_SAFE_DECODE_PIXELS.
+    """
+    width, height = size
+    pixel_count = width * height
+    if pixel_count > settings.MAX_SAFE_DECODE_PIXELS:
+        raise ValidationError(
+            f"This image is {pixel_count / 1e9:.2f} billion pixels — too large to safely decode into "
+            f"memory on this server (limit is {settings.MAX_SAFE_DECODE_PIXELS / 1e9:.2f} billion pixels). "
+            "Export a lower-resolution version, or raise MAX_SAFE_DECODE_PIXELS if this machine has more RAM."
+        )
+
+
+def render_geotiff_to_png(source_path: Path, dest_path: Path) -> None:
+    """
+    Downsamples a GeoTIFF and makes pure-black nodata borders (common for
+    corridor surveys — a diagonal flight path inside an axis-aligned raster)
+    transparent, saving a browser-displayable PNG for the Leaflet overlay.
+
+    Decodes as RGB (not RGBA) for the expensive full-resolution step, since
+    that's 25% less peak memory than RGBA — the alpha channel is only added
+    afterwards, once the image has already been downsampled to a few
+    thousand pixels wide and is cheap to work with.
+    """
     with Image.open(source_path) as img:
+        ensure_safe_to_decode(img.size)
         rgb = img.convert("RGB")
         rgb.thumbnail((MAX_DISPLAY_DIMENSION, MAX_DISPLAY_DIMENSION))
-        rgb.save(dest_path, "JPEG", quality=88)
+
+    rgba = rgb.convert("RGBA")
+    data = np.array(rgba)
+    black_areas = (data[..., 0] == 0) & (data[..., 1] == 0) & (data[..., 2] == 0)
+    data[black_areas, 3] = 0
+    Image.fromarray(data).save(dest_path, "PNG")
