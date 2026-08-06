@@ -15,10 +15,12 @@
     <form method="post">
       {% csrf_token %}
       {% include "partials/_form_fields.html" %}
-      <button type="submit" class="btn btn-primary">{% if is_new %}Create Survey{% else %}Save Changes{% endif %}</button>
-      {% if not is_new %}
-        <a href="{% url 'surveys:survey_detail' survey.pk %}" class="btn btn-outline-secondary">Cancel</a>
-      {% endif %}
+      <div class="d-flex gap-2 mt-4">
+        <button type="submit" class="btn btn-primary px-4">{% if is_new %}Create Survey{% else %}Save Changes{% endif %}</button>
+        {% if not is_new %}
+          <a href="{% url 'surveys:survey_detail' survey.pk %}" class="btn btn-outline-secondary">Cancel</a>
+        {% endif %}
+      </div>
     </form>
   </div>
 </div>

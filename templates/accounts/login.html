@@ -11,15 +11,8 @@
     </div>
     <form method="post">
       {% csrf_token %}
-      <div class="mb-3">
-        <label class="form-label" for="{{ form.username.id_for_label }}">Username</label>
-        {{ form.username|add_class:"form-control" }}
-      </div>
-      <div class="mb-3">
-        <label class="form-label" for="{{ form.password.id_for_label }}">Password</label>
-        {{ form.password|add_class:"form-control" }}
-      </div>
-      <button type="submit" class="btn btn-primary w-100">Log in</button>
+      {% include "partials/_form_fields.html" %}
+      <button type="submit" class="btn btn-primary w-100 py-2">Sign In</button>
       <input type="hidden" name="next" value="{{ next }}">
     </form>
     <div class="text-center mt-3">

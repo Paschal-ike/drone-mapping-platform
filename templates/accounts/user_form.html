@@ -16,8 +16,10 @@
         <div class="alert alert-danger py-2">{{ form.non_field_errors }}</div>
       {% endif %}
       {% include "partials/_form_fields.html" %}
-      <button type="submit" class="btn btn-primary">Create User</button>
-      <a href="{% url 'accounts:user_list' %}" class="btn btn-outline-secondary">Cancel</a>
+      <div class="d-flex gap-2 mt-4">
+        <button type="submit" class="btn btn-primary px-4">Create User</button>
+        <a href="{% url 'accounts:user_list' %}" class="btn btn-outline-secondary">Cancel</a>
+      </div>
     </form>
   </div>
 </div>

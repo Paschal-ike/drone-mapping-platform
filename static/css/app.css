@@ -138,6 +138,37 @@ body {
 }
 
 /* ---------------------------------------------------------------------- */
+/* Forms                                                                   */
+/* ---------------------------------------------------------------------- */
+
+.form-control,
+.form-select {
+  border-color: #d7dce1;
+  border-radius: 0.45rem;
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--brand-blue);
+  box-shadow: 0 0 0 0.2rem rgba(27, 110, 194, 0.15);
+}
+
+.form-label {
+  letter-spacing: 0.01em;
+}
+
+.input-group .toggle-password-btn {
+  border-color: #d7dce1;
+  color: #6c757d;
+}
+
+.input-group .form-control:focus + .toggle-password-btn {
+  border-color: var(--brand-blue);
+}
+
+/* ---------------------------------------------------------------------- */
 /* Auth pages                                                              */
 /* ---------------------------------------------------------------------- */
 
