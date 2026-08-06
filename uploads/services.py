@@ -54,7 +54,7 @@ def ingest_file(*, survey: DroneSurvey, uploaded_file, uploaded_by: User) -> Upl
 
     sha256_hex = hasher.hexdigest()
     duplicate_of = (
-        UploadedFile.objects.filter(survey__site__project=survey.project, sha256=sha256_hex)
+        UploadedFile.objects.filter(survey=survey, sha256=sha256_hex)
         .order_by("created_at")
         .first()
     )
