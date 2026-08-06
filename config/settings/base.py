@@ -154,7 +154,12 @@ SPECTACULAR_SETTINGS = {
 # Upload limits / validation
 # ---------------------------------------------------------------------------
 MAX_UPLOAD_FILE_SIZE_MB = env.int("MAX_UPLOAD_FILE_SIZE_MB", default=500)
-ALLOWED_UPLOAD_EXTENSIONS = [".jpg", ".jpeg", ".png", ".tif", ".tiff", ".dng"]
+# Only pre-processed deliverables are accepted — a georeferenced orthomosaic
+# (.tif/.tiff) and/or a 3D model (.glb, the self-contained glTF binary
+# format — plain .gltf is JSON referencing external .bin/texture files, which
+# doesn't fit a single-file upload). Raw drone photos are not uploaded at
+# all; see uploads/services.py and processing/services.py.
+ALLOWED_UPLOAD_EXTENSIONS = [".tif", ".tiff", ".glb"]
 
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # 10MB — files stream to disk beyond this
 FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024

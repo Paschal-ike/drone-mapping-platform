@@ -16,7 +16,7 @@
 {% if can_upload %}
 <div class="card border-0 shadow-sm mb-4">
   <div class="card-body">
-    <label class="form-label" for="folder-input">Select the drone survey folder</label>
+    <label class="form-label" for="folder-input">Select the survey results folder</label>
     <input
       type="file"
       id="folder-input"
@@ -25,9 +25,13 @@
       directory
       multiple
       data-upload-url="{% url 'uploads:upload_file' survey.pk %}"
-      data-allowed-extensions=".jpg,.jpeg,.png,.tif,.tiff,.dng"
+      data-allowed-extensions=".tif,.tiff,.glb"
     >
-    <div class="form-text">Only image files (.jpg, .jpeg, .png, .tif, .tiff, .dng) are accepted; other files in the folder are skipped automatically.</div>
+    <div class="form-text">
+      Only the processed deliverables are uploaded: a georeferenced orthomosaic (.tif/.tiff) and/or a 3D
+      model (.glb). Everything else in the folder — raw photos, reports, logs — is skipped automatically
+      and never sent to the server.
+    </div>
   </div>
 </div>
 
@@ -71,6 +75,11 @@
                 {% if f.is_orthomosaic %}
                   <span class="badge text-bg-info" title="Detected as a georeferenced orthomosaic">
                     <i class="bi bi-geo-alt-fill"></i> Orthomosaic
+                  </span>
+                {% endif %}
+                {% if f.is_model %}
+                  <span class="badge text-bg-primary" title="Valid GLB 3D model">
+                    <i class="bi bi-badge-3d"></i> 3D Model
                   </span>
                 {% endif %}
               </td>

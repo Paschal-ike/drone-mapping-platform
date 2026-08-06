@@ -4,8 +4,8 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from PIL import Image, UnidentifiedImageError
 
-# Raw formats Pillow can't decode — extension/size checks only for these.
-NON_DECODABLE_EXTENSIONS = {".dng"}
+from common.geotiff import read_geotiff_bounds
+from common.glb import is_valid_glb
 
 
 def validate_upload_metadata(uploaded_file) -> None:
@@ -20,15 +20,30 @@ def validate_upload_metadata(uploaded_file) -> None:
         raise ValidationError(f"File exceeds the {settings.MAX_UPLOAD_FILE_SIZE_MB}MB limit.")
 
 
-def verify_image_integrity(path: Path) -> None:
+def classify_and_verify(path: Path) -> str:
     """
-    Decode-based check that the file's actual content is a valid image,
-    rather than trusting the client-supplied extension/Content-Type.
+    Confirms the file's actual content is a deliverable we can use and
+    returns which kind: "orthomosaic" or "model". We don't just check the
+    extension is allowed — a non-georeferenced TIFF or a malformed GLB is
+    rejected outright rather than stored uselessly.
     """
-    if path.suffix.lower() in NON_DECODABLE_EXTENSIONS:
-        return
-    try:
-        with Image.open(path) as img:
-            img.verify()
-    except (UnidentifiedImageError, OSError) as exc:
-        raise ValidationError("File does not appear to be a valid image.") from exc
+    ext = path.suffix.lower()
+
+    if ext in {".tif", ".tiff"}:
+        try:
+            with Image.open(path) as img:
+                img.verify()
+        except (UnidentifiedImageError, OSError) as exc:
+            raise ValidationError("File does not appear to be a valid TIFF image.") from exc
+        if read_geotiff_bounds(path) is None:
+            raise ValidationError(
+                "This TIFF doesn't contain GeoTIFF georeferencing data, so it can't be used as an orthomosaic."
+            )
+        return "orthomosaic"
+
+    if ext == ".glb":
+        if not is_valid_glb(path):
+            raise ValidationError("File does not appear to be a valid GLB 3D model.")
+        return "model"
+
+    raise ValidationError(f"Unsupported file type '{ext}'.")

@@ -21,18 +21,17 @@ class UploadedFile(TimeStampedModel):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="uploaded_files"
     )
 
-    # Detected at ingest time (common.geotiff) — a .tif/.tiff carrying real
-    # GeoTIFF georeferencing tags, as opposed to a raw camera photo. When
-    # present, the processing pipeline uses it directly as the orthomosaic
-    # instead of compositing a stub from preview thumbnails.
+    # Detected/validated at ingest time — is_orthomosaic requires real GeoTIFF
+    # georeferencing tags (common.geotiff), is_model requires a structurally
+    # valid GLB (common.glb). Every stored UploadedFile is exactly one of
+    # these; anything else is rejected at upload (see uploads/services.py).
     is_orthomosaic = models.BooleanField(default=False)
+    is_model = models.BooleanField(default=False)
 
-    # Populated by processing.services.do_extract_metadata / do_generate_previews.
+    # A small thumbnail of the orthomosaic, populated alongside the full-size
+    # render in processing.services.do_build_orthomosaic — used for the
+    # dashboard's preview strip. Never set for 3D models.
     preview_path = models.CharField(max_length=500, blank=True)
-    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
-    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
-    altitude_meters = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
-    captured_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["original_filename"]

@@ -8,9 +8,8 @@ celery>=5.4,<5.5
 redis>=5.0,<6.0
 django-celery-results>=2.5,<2.6
 
-# Images / EXIF / GeoTIFF
+# Images / GeoTIFF
 Pillow>=10.4,<11.0
-exifread>=3.0,<3.1
 pyproj>=3.6,<3.7
 
 # API

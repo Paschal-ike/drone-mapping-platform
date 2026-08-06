@@ -1,8 +1,13 @@
 """
-Hand-rolled minimal glTF 2.0 binary (GLB) writer — stdlib only (json + struct).
-Produces a small colored tetrahedron as a stand-in 3D model so the processing
-pipeline and, later, the Three.js viewer have a real, spec-valid asset to work
-with instead of an empty placeholder file.
+glTF 2.0 binary (GLB) helpers — stdlib only (json + struct).
+
+write_stub_glb produces a small colored tetrahedron as a stand-in 3D model
+so the processing pipeline and Three.js viewer have a real, spec-valid
+asset when no real model was uploaded.
+
+is_valid_glb is a lightweight structural check (magic bytes + version) used
+to validate uploaded .glb files — deliberately not a full parse, just enough
+to reject a file that clearly isn't a GLB.
 """
 import json
 import struct
@@ -21,6 +26,8 @@ _COMPONENT_TYPE_UNSIGNED_SHORT = 5123
 _TARGET_ARRAY_BUFFER = 34962
 _TARGET_ELEMENT_ARRAY_BUFFER = 34963
 _TRIANGLES = 4
+
+_GLB_MAGIC = b"glTF"
 
 
 def _pad(data: bytes, pad_byte: bytes) -> bytes:
@@ -98,3 +105,15 @@ def write_stub_glb(path: Path) -> None:
         f.write(json_chunk)
         f.write(struct.pack("<I4s", len(bin_chunk_padded), b"BIN\x00"))
         f.write(bin_chunk_padded)
+
+
+def is_valid_glb(path: Path) -> bool:
+    try:
+        with open(path, "rb") as f:
+            header = f.read(12)
+            if len(header) < 12:
+                return False
+            magic, version, _length = struct.unpack("<4sII", header)
+            return magic == _GLB_MAGIC and version == 2
+    except OSError:
+        return False

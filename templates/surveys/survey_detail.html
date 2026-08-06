@@ -136,6 +136,11 @@
           <i class="bi bi-geo-alt-fill"></i> Georeferenced
         </span>
       {% endif %}
+      {% if has_real_model %}
+        <span class="badge text-bg-primary" title="3D model comes from an uploaded GLB, not the placeholder mesh">
+          <i class="bi bi-badge-3d"></i> Real Model
+        </span>
+      {% endif %}
     </h2>
     <a href="{% url 'processing:download_orthomosaic' survey.pk %}" target="_blank">
       <img src="{% url 'processing:download_orthomosaic' survey.pk %}" class="img-fluid rounded border mb-2" style="max-height: 320px;" alt="Orthomosaic preview">

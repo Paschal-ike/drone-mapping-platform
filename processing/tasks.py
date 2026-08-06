@@ -25,18 +25,13 @@ def validate_uploaded_files(job_id):
 
 
 @shared_task
-def extract_metadata(job_id):
-    return _run_step(job_id, "metadata", services.do_extract_metadata)
+def build_orthomosaic(job_id):
+    return _run_step(job_id, "orthomosaic", services.do_build_orthomosaic)
 
 
 @shared_task
-def generate_previews(job_id):
-    return _run_step(job_id, "previews", services.do_generate_previews)
-
-
-@shared_task
-def run_reconstruction(job_id):
-    return _run_step(job_id, "reconstruction", services.do_run_reconstruction)
+def build_model(job_id):
+    return _run_step(job_id, "model", services.do_build_model)
 
 
 @shared_task

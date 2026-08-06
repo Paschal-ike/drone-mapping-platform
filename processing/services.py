@@ -1,3 +1,5 @@
+import shutil
+
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils import timezone
@@ -8,7 +10,6 @@ from audit.models import AuditLogEntry
 from audit.services import log_event
 from common.geotiff import read_geotiff_bounds, render_geotiff_to_jpeg
 from common.storage import resolve_private_path
-from processing import exif as exif_utils
 from processing.models import ProcessingJob, ProcessingLog
 from processing.permissions import can_trigger_processing
 from surveys.models import DroneSurvey
@@ -79,20 +80,10 @@ def start_processing(*, survey: DroneSurvey, actor: User) -> ProcessingJob:
         },
     )
 
-    from processing.tasks import (
-        extract_metadata,
-        finalize_survey,
-        generate_previews,
-        run_reconstruction,
-        validate_uploaded_files,
-    )
+    from processing.tasks import build_model, build_orthomosaic, finalize_survey, validate_uploaded_files
 
     chain_result = (
-        validate_uploaded_files.s(job.id)
-        | extract_metadata.s()
-        | generate_previews.s()
-        | run_reconstruction.s()
-        | finalize_survey.s()
+        validate_uploaded_files.s(job.id) | build_orthomosaic.s() | build_model.s() | finalize_survey.s()
     ).apply_async()
     job.celery_task_id = chain_result.id
     job.save(update_fields=["celery_task_id", "updated_at"])
@@ -114,67 +105,20 @@ def do_validate_uploaded_files(job: ProcessingJob) -> None:
     if count == 0:
         raise ValidationError("No files have been uploaded for this survey.")
     log(job, "validate", f"Found {count} uploaded file(s).")
-    mark_step_progress(job, 15)
+    mark_step_progress(job, 20)
 
 
-def do_extract_metadata(job: ProcessingJob) -> None:
-    survey = job.survey
-    mark_running(job, "metadata")
-    with_gps = 0
-    for uploaded in survey.uploaded_files.all():
-        absolute_path = resolve_private_path(uploaded.stored_path)
-        metadata = exif_utils.extract_metadata(absolute_path)
-        uploaded.latitude = metadata.latitude
-        uploaded.longitude = metadata.longitude
-        uploaded.altitude_meters = metadata.altitude_meters
-        uploaded.captured_at = metadata.captured_at
-        uploaded.save(update_fields=["latitude", "longitude", "altitude_meters", "captured_at", "updated_at"])
-        if metadata.latitude is not None:
-            with_gps += 1
-    log(job, "metadata", f"Extracted EXIF metadata from {survey.uploaded_files.count()} file(s), {with_gps} with GPS data.")
-    mark_step_progress(job, 40)
-
-
-def do_generate_previews(job: ProcessingJob) -> None:
+def do_build_orthomosaic(job: ProcessingJob) -> None:
     from PIL import Image
 
     survey = job.survey
-    mark_running(job, "previews")
-    generated = 0
-    for uploaded in survey.uploaded_files.all():
-        source_path = resolve_private_path(uploaded.stored_path)
-        preview_relative = f"surveys/{survey.id}/previews/{uploaded.id}.jpg"
-        preview_absolute = resolve_private_path(preview_relative)
-        preview_absolute.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            with Image.open(source_path) as img:
-                img = img.convert("RGB")
-                img.thumbnail((400, 400))
-                img.save(preview_absolute, "JPEG", quality=85)
-        except Exception as exc:  # noqa: BLE001 — raw formats Pillow can't decode are skipped, not fatal
-            log(job, "previews", f"Could not generate preview for {uploaded.original_filename}: {exc}", level=ProcessingLog.Level.WARNING)
-            continue
-        uploaded.preview_path = preview_relative
-        uploaded.save(update_fields=["preview_path", "updated_at"])
-        generated += 1
-    log(job, "previews", f"Generated {generated} preview thumbnail(s).")
-    mark_step_progress(job, 65)
-
-
-def do_run_reconstruction(job: ProcessingJob) -> None:
-    survey = job.survey
-    mark_running(job, "reconstruction")
-
-    engine_cls = import_string(settings.PROCESSING_ENGINE)
-    engine = engine_cls()
+    mark_running(job, "orthomosaic")
 
     orthomosaic_relative = f"surveys/{survey.id}/orthomosaic.jpg"
-    model_relative = f"surveys/{survey.id}/model.glb"
     orthomosaic_absolute = resolve_private_path(orthomosaic_relative)
-    model_absolute = resolve_private_path(model_relative)
     orthomosaic_absolute.parent.mkdir(parents=True, exist_ok=True)
 
-    geotiff_upload = survey.uploaded_files.filter(is_orthomosaic=True).first()
+    geotiff_upload = survey.uploaded_files.filter(is_orthomosaic=True).order_by("-created_at").first()
     bounds = None
     if geotiff_upload is not None:
         geotiff_absolute = resolve_private_path(geotiff_upload.stored_path)
@@ -182,25 +126,49 @@ def do_run_reconstruction(job: ProcessingJob) -> None:
 
     if geotiff_upload is not None and bounds is not None:
         render_geotiff_to_jpeg(geotiff_absolute, orthomosaic_absolute)
-        log(
-            job,
-            "reconstruction",
-            f"Using georeferenced orthomosaic “{geotiff_upload.original_filename}” (real bounds).",
-        )
-    else:
-        preview_paths = [
-            resolve_private_path(f.preview_path)
-            for f in survey.uploaded_files.exclude(preview_path="")
-        ]
-        engine.generate_orthomosaic(survey, preview_paths, orthomosaic_absolute)
-        log(job, "reconstruction", f"No georeferenced orthomosaic found; generated stub composite using {engine_cls.__name__}.")
 
-    engine.generate_mesh(survey, model_absolute)
+        preview_relative = f"surveys/{survey.id}/previews/{geotiff_upload.id}.jpg"
+        preview_absolute = resolve_private_path(preview_relative)
+        preview_absolute.parent.mkdir(parents=True, exist_ok=True)
+        with Image.open(orthomosaic_absolute) as img:
+            thumb = img.copy()
+            thumb.thumbnail((400, 400))
+            thumb.save(preview_absolute, "JPEG", quality=85)
+        geotiff_upload.preview_path = preview_relative
+        geotiff_upload.save(update_fields=["preview_path", "updated_at"])
+
+        log(job, "orthomosaic", f"Using georeferenced orthomosaic “{geotiff_upload.original_filename}” (real bounds).")
+    else:
+        engine_cls = import_string(settings.PROCESSING_ENGINE)
+        engine_cls().generate_orthomosaic(survey, orthomosaic_absolute)
+        log(job, "orthomosaic", "No georeferenced orthomosaic uploaded; using placeholder.")
 
     survey.orthomosaic_path = orthomosaic_relative
-    survey.model_glb_path = model_relative
     survey.orthomosaic_bounds = bounds.as_dict() if bounds is not None else None
-    survey.save(update_fields=["orthomosaic_path", "model_glb_path", "orthomosaic_bounds", "updated_at"])
+    survey.save(update_fields=["orthomosaic_path", "orthomosaic_bounds", "updated_at"])
+
+    mark_step_progress(job, 55)
+
+
+def do_build_model(job: ProcessingJob) -> None:
+    survey = job.survey
+    mark_running(job, "model")
+
+    model_relative = f"surveys/{survey.id}/model.glb"
+    model_absolute = resolve_private_path(model_relative)
+    model_absolute.parent.mkdir(parents=True, exist_ok=True)
+
+    model_upload = survey.uploaded_files.filter(is_model=True).order_by("-created_at").first()
+    if model_upload is not None:
+        shutil.copy(resolve_private_path(model_upload.stored_path), model_absolute)
+        log(job, "model", f"Using uploaded 3D model “{model_upload.original_filename}”.")
+    else:
+        engine_cls = import_string(settings.PROCESSING_ENGINE)
+        engine_cls().generate_mesh(survey, model_absolute)
+        log(job, "model", "No 3D model uploaded; using placeholder.")
+
+    survey.model_glb_path = model_relative
+    survey.save(update_fields=["model_glb_path", "updated_at"])
 
     mark_step_progress(job, 90)
 

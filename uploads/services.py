@@ -7,13 +7,12 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from accounts.models import User
 from audit.models import AuditLogEntry
 from audit.services import log_event
-from common.geotiff import read_geotiff_bounds
 from common.storage import resolve_private_path
 from surveys.models import DroneSurvey
 from surveys.services import transition_status
 from uploads.models import UploadedFile
 from uploads.permissions import can_upload_to_survey
-from uploads.validators import validate_upload_metadata, verify_image_integrity
+from uploads.validators import classify_and_verify, validate_upload_metadata
 
 
 def ingest_file(*, survey: DroneSurvey, uploaded_file, uploaded_by: User) -> UploadedFile:
@@ -36,7 +35,7 @@ def ingest_file(*, survey: DroneSurvey, uploaded_file, uploaded_by: User) -> Upl
                 dest.write(chunk)
                 size += len(chunk)
 
-        verify_image_integrity(absolute_path)
+        kind = classify_and_verify(absolute_path)
     except ValidationError:
         absolute_path.unlink(missing_ok=True)
         raise
@@ -48,8 +47,6 @@ def ingest_file(*, survey: DroneSurvey, uploaded_file, uploaded_by: User) -> Upl
         .first()
     )
 
-    is_orthomosaic = ext in {".tif", ".tiff"} and read_geotiff_bounds(absolute_path) is not None
-
     record = UploadedFile.objects.create(
         survey=survey,
         original_filename=Path(uploaded_file.name).name,
@@ -59,7 +56,8 @@ def ingest_file(*, survey: DroneSurvey, uploaded_file, uploaded_by: User) -> Upl
         content_type=uploaded_file.content_type or "",
         is_duplicate=duplicate_of is not None,
         duplicate_of=duplicate_of,
-        is_orthomosaic=is_orthomosaic,
+        is_orthomosaic=kind == "orthomosaic",
+        is_model=kind == "model",
         uploaded_by=uploaded_by,
     )
 
@@ -69,7 +67,7 @@ def ingest_file(*, survey: DroneSurvey, uploaded_file, uploaded_by: User) -> Upl
     log_event(
         actor=uploaded_by,
         action=AuditLogEntry.Action.UPLOAD,
-        description=f"Uploaded “{record.original_filename}” to survey “{survey.name}”"
+        description=f"Uploaded “{record.original_filename}” ({kind}) to survey “{survey.name}”"
         + (" (duplicate)" if record.is_duplicate else ""),
         target=record,
         project=survey.project,

@@ -46,6 +46,7 @@ def survey_detail(request, pk):
         "upload_count": uploaded_files.count(),
         "duplicate_count": uploaded_files.filter(is_duplicate=True).count(),
         "preview_files": uploaded_files.exclude(preview_path="")[:6],
+        "has_real_model": uploaded_files.filter(is_model=True).exists(),
     }
     return render(request, "surveys/survey_detail.html", context)
 
