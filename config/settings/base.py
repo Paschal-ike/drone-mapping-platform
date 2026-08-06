@@ -164,6 +164,15 @@ ALLOWED_UPLOAD_EXTENSIONS = [".tif", ".tiff", ".glb"]
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # 10MB — files stream to disk beyond this
 FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 
+# Pillow refuses to open images above this pixel count as a decompression-
+# bomb guard (default ~179 megapixels — far too small for a real orthomosaic,
+# which can legitimately be several gigapixels for a large site). Applied to
+# PIL.Image.MAX_IMAGE_PIXELS in common.apps.CommonConfig.ready(). Sized with
+# headroom over what a compressed file up to MAX_UPLOAD_FILE_SIZE_MB could
+# plausibly decompress to — not disabled outright, since that would remove
+# the decompression-bomb protection entirely rather than just right-size it.
+MAX_IMAGE_PIXELS = env.int("MAX_IMAGE_PIXELS", default=6_000_000_000)
+
 # ---------------------------------------------------------------------------
 # Processing pipeline
 # ---------------------------------------------------------------------------
