@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load status_tags %}
 {% block title %}3D Model &middot; {{ survey.name }} &middot; {{ SITE_NAME }}{% endblock %}
 {% block extra_head %}
 <style>
@@ -59,7 +60,7 @@
     <h2 class="h6 mb-3">Metadata</h2>
     <dl class="row mb-0">
       <dt class="col-sm-3">Survey</dt><dd class="col-sm-9">{{ survey.name }}</dd>
-      <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-light status-badge">{{ survey.get_status_display }}</span></dd>
+      <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-{{ survey.status|status_badge_class }} status-badge">{{ survey.get_status_display }}</span></dd>
       <dt class="col-sm-3">Flown</dt><dd class="col-sm-9">{{ survey.flown_at|default:"—" }}</dd>
       <dt class="col-sm-3">Source images</dt><dd class="col-sm-9">{{ survey.uploaded_files.count }}</dd>
       <dt class="col-sm-3">Processed</dt><dd class="col-sm-9">{{ survey.processing_job.finished_at|default:"—" }}</dd>

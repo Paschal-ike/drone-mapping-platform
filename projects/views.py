@@ -8,12 +8,28 @@ from projects import selectors, services
 from projects.forms import AddMemberForm, ProjectForm, SiteForm
 from projects.models import Project, Site
 from projects.permissions import can_edit_project, can_edit_site, can_manage_membership, can_view_project, can_view_site
+from surveys import selectors as survey_selectors
+from surveys.models import DroneSurvey
 
 
 @login_required
 def dashboard(request):
     projects = selectors.projects_visible_to(request.user)
-    return render(request, "projects/dashboard.html", {"projects": projects})
+    sites = selectors.sites_visible_to(request.user)
+    surveys = survey_selectors.surveys_visible_to(request.user)
+    stats = {
+        "project_count": projects.count(),
+        "site_count": sites.count(),
+        "active_survey_count": surveys.exclude(status=DroneSurvey.Status.ARCHIVED).count(),
+        "pending_approval_count": surveys.filter(status=DroneSurvey.Status.PROCESSED).count(),
+    }
+    recent_surveys = surveys.select_related("site", "site__project").order_by("-updated_at")[:5]
+    context = {
+        "projects": projects,
+        "stats": stats,
+        "recent_surveys": recent_surveys,
+    }
+    return render(request, "projects/dashboard.html", context)
 
 
 @login_required

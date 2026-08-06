@@ -4,6 +4,8 @@
     <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
     {% if field.field.widget.input_type == "checkbox" %}
       {{ field|add_class:"form-check-input" }}
+    {% elif field.field.widget.input_type == "select" %}
+      {{ field|add_class:"form-select" }}
     {% else %}
       {{ field|add_class:"form-control" }}
     {% endif %}

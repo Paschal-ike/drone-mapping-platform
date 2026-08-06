@@ -20,6 +20,8 @@ class AuditLogEntry(TimeStampedModel):
         SURVEY_ARCHIVED = "survey_archived", "Survey Archived"
         MEASUREMENT_SAVED = "measurement_saved", "Measurement Saved"
         FILE_DOWNLOADED = "file_downloaded", "File Downloaded"
+        USER_CREATED = "user_created", "User Created"
+        PASSWORD_CHANGED = "password_changed", "Password Changed"
 
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="audit_entries"

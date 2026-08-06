@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load status_tags %}
 {% block title %}{{ site.name }} &middot; {{ SITE_NAME }}{% endblock %}
 {% block content %}
 <nav style="--bs-breadcrumb-divider: '/';" aria-label="breadcrumb">
@@ -40,12 +41,15 @@
               <a href="{% url 'surveys:survey_detail' survey.pk %}" class="text-decoration-none fw-semibold">{{ survey.name }}</a>
               {% if survey.flown_at %}<div class="text-muted small">Flown {{ survey.flown_at }}</div>{% endif %}
             </div>
-            <span class="badge text-bg-light status-badge">{{ survey.get_status_display }}</span>
+            <span class="badge text-bg-{{ survey.status|status_badge_class }} status-badge">{{ survey.get_status_display }}</span>
           </li>
         {% endfor %}
       </ul>
     {% else %}
-      <p class="text-muted mb-0">No surveys yet.</p>
+      <div class="empty-state py-4">
+        <i class="bi bi-airplane empty-state-icon"></i>
+        <p class="mb-0">No surveys yet.</p>
+      </div>
     {% endif %}
   </div>
 </div>

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load status_tags %}
 {% block title %}{{ survey.name }} &middot; {{ SITE_NAME }}{% endblock %}
 {% block content %}
 <nav style="--bs-breadcrumb-divider: '/';" aria-label="breadcrumb">
@@ -12,7 +13,7 @@
 <div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-2">
   <div>
     <h1 class="h4 mb-1">{{ survey.name }}</h1>
-    <span class="badge text-bg-light status-badge">{{ survey.get_status_display }}</span>
+    <span class="badge text-bg-{{ survey.status|status_badge_class }} status-badge">{{ survey.get_status_display }}</span>
     {% if survey.flown_at %}<span class="text-muted small ms-2">Flown {{ survey.flown_at }}</span>{% endif %}
   </div>
   <div class="d-flex gap-2 flex-wrap">
