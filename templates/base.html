@@ -14,21 +14,14 @@
   <div class="d-flex align-items-center ms-auto">
     {% if user.is_authenticated %}
       <div class="dropdown">
-        <button class="btn btn-sm btn-user-menu dropdown-toggle d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+        <button class="btn btn-sm btn-user-menu dropdown-toggle d-flex align-items-center" type="button" data-bs-toggle="dropdown" aria-expanded="false">
           <span class="user-avatar">{{ user.get_full_name|default:user.username|slice:":1"|upper }}</span>
-          <span class="d-none d-sm-flex flex-column align-items-start lh-sm">
-            <span class="fw-semibold small">{{ user.get_full_name|default:user.username }}</span>
-            <span class="text-white-50" style="font-size: 0.72rem;">{{ user.get_role_display }}</span>
-          </span>
         </button>
         <ul class="dropdown-menu dropdown-menu-end shadow-sm">
-          <li><a class="dropdown-item" href="{% url 'accounts:profile' %}"><i class="bi bi-person me-2"></i>My Profile</a></li>
-          <li><a class="dropdown-item" href="{% url 'accounts:password_change' %}"><i class="bi bi-key me-2"></i>Change Password</a></li>
-          {% if user.is_administrator %}
-            <li><hr class="dropdown-divider"></li>
-            <li><a class="dropdown-item" href="{% url 'accounts:user_list' %}"><i class="bi bi-people me-2"></i>Manage Users</a></li>
-            <li><a class="dropdown-item" href="{% url 'admin:index' %}"><i class="bi bi-shield-lock me-2"></i>Site Admin</a></li>
-          {% endif %}
+          <li class="dropdown-header">
+            <div class="fw-semibold text-body">{{ user.get_full_name|default:user.username }}</div>
+            <div class="small text-muted">{{ user.get_role_display }}</div>
+          </li>
           <li><hr class="dropdown-divider"></li>
           <li>
             <form method="post" action="{% url 'accounts:logout' %}">
@@ -53,6 +46,14 @@
       </a>
       <a class="nav-link {% if request.resolver_match.app_name == 'projects' and request.resolver_match.url_name != 'dashboard' %}active{% endif %}" href="{% url 'projects:project_list' %}">
         <i class="bi bi-kanban me-2"></i>Projects
+      </a>
+      <hr class="my-2">
+      <div class="text-uppercase text-muted small px-2 mb-1" style="font-size: 0.7rem;">Account</div>
+      <a class="nav-link {% if request.resolver_match.url_name == 'profile' %}active{% endif %}" href="{% url 'accounts:profile' %}">
+        <i class="bi bi-person me-2"></i>My Profile
+      </a>
+      <a class="nav-link {% if request.resolver_match.url_name == 'password_change' %}active{% endif %}" href="{% url 'accounts:password_change' %}">
+        <i class="bi bi-key me-2"></i>Change Password
       </a>
       {% if user.is_administrator %}
         <hr class="my-2">
