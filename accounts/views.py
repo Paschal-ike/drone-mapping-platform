@@ -27,6 +27,13 @@ class LoginView(DjangoLoginView):
     template_name = "accounts/login.html"
     redirect_authenticated_user = True
 
+    def form_invalid(self, form):
+        # Redirect-after-failure (rather than re-rendering the bound form on
+        # the POST response) so a browser refresh is just a harmless GET
+        # instead of resubmitting the login POST and repeating the error.
+        messages.error(self.request, "Please enter a correct username and password.")
+        return redirect("accounts:login")
+
 
 class LogoutView(DjangoLogoutView):
     next_page = "accounts:login"
