@@ -19,25 +19,37 @@ def ingest_file(*, survey: DroneSurvey, uploaded_file, uploaded_by: User) -> Upl
     if not can_upload_to_survey(uploaded_by, survey):
         raise PermissionDenied("You do not have permission to upload files to this survey.")
 
-    validate_upload_metadata(uploaded_file)
+    original_name = Path(uploaded_file.name).name
 
-    ext = Path(uploaded_file.name).suffix.lower()
-    relative_path = f"surveys/{survey.id}/{uuid.uuid4().hex}{ext}"
-    absolute_path = resolve_private_path(relative_path)
-    absolute_path.parent.mkdir(parents=True, exist_ok=True)
-
-    hasher = hashlib.sha256()
-    size = 0
     try:
-        with open(absolute_path, "wb") as dest:
-            for chunk in uploaded_file.chunks():
-                hasher.update(chunk)
-                dest.write(chunk)
-                size += len(chunk)
+        validate_upload_metadata(uploaded_file)
 
-        kind = classify_and_verify(absolute_path)
-    except ValidationError:
-        absolute_path.unlink(missing_ok=True)
+        ext = Path(uploaded_file.name).suffix.lower()
+        relative_path = f"surveys/{survey.id}/{uuid.uuid4().hex}{ext}"
+        absolute_path = resolve_private_path(relative_path)
+        absolute_path.parent.mkdir(parents=True, exist_ok=True)
+
+        hasher = hashlib.sha256()
+        size = 0
+        try:
+            with open(absolute_path, "wb") as dest:
+                for chunk in uploaded_file.chunks():
+                    hasher.update(chunk)
+                    dest.write(chunk)
+                    size += len(chunk)
+
+            kind = classify_and_verify(absolute_path)
+        except ValidationError:
+            absolute_path.unlink(missing_ok=True)
+            raise
+    except ValidationError as exc:
+        log_event(
+            actor=uploaded_by,
+            action=AuditLogEntry.Action.UPLOAD_FAILED,
+            description=f"Upload of “{original_name}” to survey “{survey.name}” failed: {'; '.join(exc.messages)}",
+            target=survey,
+            project=survey.project,
+        )
         raise
 
     sha256_hex = hasher.hexdigest()

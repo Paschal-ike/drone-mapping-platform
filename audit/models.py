@@ -8,13 +8,18 @@ from common.models import TimeStampedModel
 
 class AuditLogEntry(TimeStampedModel):
     class Action(models.TextChoices):
+        SURVEY_CREATED = "survey_created", "Survey Created"
         UPLOAD = "upload", "Upload"
+        UPLOAD_FAILED = "upload_failed", "Upload Failed"
         PROCESSING_STARTED = "processing_started", "Processing Started"
+        PROCESSING_RETRIED = "processing_retried", "Processing Retried"
         PROCESSING_SUCCEEDED = "processing_succeeded", "Processing Succeeded"
         PROCESSING_FAILED = "processing_failed", "Processing Failed"
         SURVEY_APPROVED = "survey_approved", "Survey Approved"
         SURVEY_REJECTED = "survey_rejected", "Survey Rejected"
+        SURVEY_ARCHIVED = "survey_archived", "Survey Archived"
         MEASUREMENT_SAVED = "measurement_saved", "Measurement Saved"
+        FILE_DOWNLOADED = "file_downloaded", "File Downloaded"
 
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="audit_entries"

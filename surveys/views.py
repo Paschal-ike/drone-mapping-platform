@@ -24,6 +24,8 @@ def survey_create(request, site_pk):
                 name=form.cleaned_data["name"],
                 notes=form.cleaned_data["notes"],
                 flown_at=form.cleaned_data["flown_at"],
+                drone_model=form.cleaned_data["drone_model"],
+                pilot=form.cleaned_data["pilot"],
                 created_by=request.user,
             )
             messages.success(request, f"Survey “{survey.name}” created.")
@@ -64,6 +66,8 @@ def survey_edit(request, pk):
                 name=form.cleaned_data["name"],
                 notes=form.cleaned_data["notes"],
                 flown_at=form.cleaned_data["flown_at"],
+                drone_model=form.cleaned_data["drone_model"],
+                pilot=form.cleaned_data["pilot"],
                 actor=request.user,
             )
             messages.success(request, "Survey updated.")
@@ -101,4 +105,19 @@ def survey_reject(request, pk):
         messages.error(request, "; ".join(exc.messages))
     else:
         messages.success(request, "Survey rejected.")
+    return redirect("surveys:survey_detail", pk=survey.pk)
+
+
+@login_required
+@require_POST
+def survey_archive(request, pk):
+    survey = get_object_or_404(DroneSurvey, pk=pk)
+    try:
+        services.archive_survey(survey=survey, actor=request.user)
+    except PermissionDenied as exc:
+        messages.error(request, str(exc) or "You do not have permission to do that.")
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+    else:
+        messages.success(request, "Survey archived.")
     return redirect("surveys:survey_detail", pk=survey.pk)

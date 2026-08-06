@@ -25,6 +25,9 @@ class GeoTiffBounds:
     west: float
     north: float
     east: float
+    # The file's own declared CRS before reprojection to WGS84 for the
+    # viewer, e.g. "EPSG:32610" — kept for display/record-keeping.
+    source_epsg: int
 
     def as_dict(self) -> dict:
         return {"south": self.south, "west": self.west, "north": self.north, "east": self.east}
@@ -91,6 +94,7 @@ def read_geotiff_bounds(path: Path) -> GeoTiffBounds | None:
         north=max(bottom, top),
         west=min(left, right),
         east=max(left, right),
+        source_epsg=epsg_code,
     )
 
 

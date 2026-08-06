@@ -124,6 +124,30 @@ CELERY_TIMEZONE = TIME_ZONE
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 
 # ---------------------------------------------------------------------------
+# Cache — backs rate limiting (common.ratelimit + DRF throttles below).
+# Redis-based rather than the default in-process LocMemCache so limits are
+# correctly shared across multiple worker processes, not just per-process.
+# Separate DB index from Celery's broker (db 0) to keep keyspaces apart.
+# ---------------------------------------------------------------------------
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": env("REDIS_CACHE_URL", default="redis://127.0.0.1:6379/1"),
+    }
+}
+
+# ---------------------------------------------------------------------------
+# Rate limiting — configurable via env so ops can tune without a code change.
+# Applied both to plain Django views (common.ratelimit.rate_limit) and DRF
+# endpoints (DEFAULT_THROTTLE_RATES below) since this project's upload/retry
+# endpoints are template views, not DRF viewsets.
+# ---------------------------------------------------------------------------
+RATE_LIMIT_LOGIN_PER_MIN = env.int("RATE_LIMIT_LOGIN_PER_MIN", default=5)
+RATE_LIMIT_UPLOAD_PER_MIN = env.int("RATE_LIMIT_UPLOAD_PER_MIN", default=10)
+RATE_LIMIT_PROCESSING_RETRY_PER_MIN = env.int("RATE_LIMIT_PROCESSING_RETRY_PER_MIN", default=5)
+RATE_LIMIT_API_GENERAL_PER_MIN = env.int("RATE_LIMIT_API_GENERAL_PER_MIN", default=100)
+
+# ---------------------------------------------------------------------------
 # Django REST Framework / drf-spectacular
 # ---------------------------------------------------------------------------
 REST_FRAMEWORK = {
@@ -142,6 +166,16 @@ REST_FRAMEWORK = {
         "rest_framework.filters.OrderingFilter",
     ],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.UserRateThrottle",
+        "rest_framework.throttling.AnonRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "user": f"{RATE_LIMIT_API_GENERAL_PER_MIN}/min",
+        "anon": f"{RATE_LIMIT_API_GENERAL_PER_MIN}/min",
+        "auth": f"{RATE_LIMIT_LOGIN_PER_MIN}/min",
+        "processing_retry": f"{RATE_LIMIT_PROCESSING_RETRY_PER_MIN}/min",
+    },
 }
 
 SPECTACULAR_SETTINGS = {
@@ -192,3 +226,8 @@ MAX_SAFE_DECODE_PIXELS = env.int("MAX_SAFE_DECODE_PIXELS", default=500_000_000)
 # Swap for a real photogrammetry engine (e.g. one wrapping OpenDroneMap) by
 # pointing this at a class implementing processing.engines.ProcessingEngine.
 PROCESSING_ENGINE = env("PROCESSING_ENGINE", default="processing.engines.StubEngine")
+
+# How many times a FAILED job may be re-triggered before start_processing
+# refuses further attempts (a fresh upload resets the count to 0 — this
+# caps retrying the *same* failure blindly, not overall processing runs).
+MAX_PROCESSING_RETRIES = env.int("MAX_PROCESSING_RETRIES", default=3)

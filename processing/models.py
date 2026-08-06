@@ -26,6 +26,10 @@ class ProcessingJob(TimeStampedModel):
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
     current_step = models.CharField(max_length=32, blank=True)
     progress_percent = models.PositiveSmallIntegerField(default=0)
+    # Incremented each time processing is re-triggered after a FAILED run
+    # (not on a fresh first run) — see processing.services.start_processing
+    # and settings.MAX_PROCESSING_RETRIES for the cap on further attempts.
+    retry_count = models.PositiveSmallIntegerField(default=0)
     celery_task_id = models.CharField(max_length=155, blank=True)
     started_at = models.DateTimeField(null=True, blank=True)
     finished_at = models.DateTimeField(null=True, blank=True)

@@ -1,6 +1,7 @@
 import mimetypes
 from pathlib import Path
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -8,6 +9,7 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 
+from common.ratelimit import rate_limit
 from common.storage import stream_private_file
 from processing import services
 from processing.permissions import can_view_processing
@@ -16,6 +18,7 @@ from surveys.models import DroneSurvey
 
 @login_required
 @require_POST
+@rate_limit("processing_retry", limit=settings.RATE_LIMIT_PROCESSING_RETRY_PER_MIN)
 def start_processing_view(request, survey_id):
     survey = get_object_or_404(DroneSurvey, pk=survey_id)
     try:

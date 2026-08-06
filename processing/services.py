@@ -61,11 +61,23 @@ def start_processing(*, survey: DroneSurvey, actor: User) -> ProcessingJob:
     if not can_trigger_processing(actor, survey):
         raise PermissionDenied("You do not have permission to process this survey.")
 
+    existing_job = getattr(survey, "processing_job", None)
+    is_retry = existing_job is not None and existing_job.status == Status.FAILED
+
+    if is_retry and existing_job.retry_count >= settings.MAX_PROCESSING_RETRIES:
+        raise ValidationError(
+            f"This job has already failed {existing_job.retry_count} time(s), reaching the retry limit "
+            f"({settings.MAX_PROCESSING_RETRIES}). Investigate the error before trying again — "
+            "raise MAX_PROCESSING_RETRIES to override, or re-upload to start a fresh job."
+        )
+
     if survey.status in {DroneSurvey.Status.UPLOADING, DroneSurvey.Status.PROCESSED}:
         transition_status(survey=survey, new_status=DroneSurvey.Status.PROCESSING, actor=actor)
     elif survey.status != DroneSurvey.Status.PROCESSING:
         raise ValidationError(f"Cannot start processing from status '{survey.status}'.")
     # else: survey is already PROCESSING — this is a retry of a failed/stuck job.
+
+    next_retry_count = existing_job.retry_count + 1 if is_retry else 0
 
     job, _ = ProcessingJob.objects.update_or_create(
         survey=survey,
@@ -74,6 +86,7 @@ def start_processing(*, survey: DroneSurvey, actor: User) -> ProcessingJob:
             "status": Status.PENDING,
             "current_step": "",
             "progress_percent": 0,
+            "retry_count": next_retry_count,
             "error_message": "",
             "started_at": None,
             "finished_at": None,
@@ -88,13 +101,22 @@ def start_processing(*, survey: DroneSurvey, actor: User) -> ProcessingJob:
     job.celery_task_id = chain_result.id
     job.save(update_fields=["celery_task_id", "updated_at"])
 
-    log_event(
-        actor=actor,
-        action=AuditLogEntry.Action.PROCESSING_STARTED,
-        description=f"Started processing for survey “{survey.name}”.",
-        target=survey,
-        project=survey.project,
-    )
+    if is_retry:
+        log_event(
+            actor=actor,
+            action=AuditLogEntry.Action.PROCESSING_RETRIED,
+            description=f"Retried processing for survey “{survey.name}” (attempt {next_retry_count}/{settings.MAX_PROCESSING_RETRIES}).",
+            target=survey,
+            project=survey.project,
+        )
+    else:
+        log_event(
+            actor=actor,
+            action=AuditLogEntry.Action.PROCESSING_STARTED,
+            description=f"Started processing for survey “{survey.name}”.",
+            target=survey,
+            project=survey.project,
+        )
     return job
 
 
@@ -151,7 +173,8 @@ def do_build_orthomosaic(job: ProcessingJob) -> None:
 
     survey.orthomosaic_path = orthomosaic_relative
     survey.orthomosaic_bounds = bounds.as_dict() if bounds is not None else None
-    survey.save(update_fields=["orthomosaic_path", "orthomosaic_bounds", "updated_at"])
+    survey.coordinate_reference_system = f"EPSG:{bounds.source_epsg}" if bounds is not None else ""
+    survey.save(update_fields=["orthomosaic_path", "orthomosaic_bounds", "coordinate_reference_system", "updated_at"])
 
     mark_step_progress(job, 55)
 

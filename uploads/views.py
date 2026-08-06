@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
@@ -5,6 +6,9 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from audit.models import AuditLogEntry
+from audit.services import log_event
+from common.ratelimit import rate_limit
 from common.storage import stream_private_file
 from surveys.models import DroneSurvey
 from surveys.permissions import can_view_survey
@@ -28,6 +32,7 @@ def upload_page(request, survey_id):
 
 @login_required
 @require_POST
+@rate_limit("upload", limit=settings.RATE_LIMIT_UPLOAD_PER_MIN)
 def upload_file(request, survey_id):
     survey = get_object_or_404(DroneSurvey, pk=survey_id)
     if not can_upload_to_survey(request.user, survey):
@@ -60,6 +65,13 @@ def download_file(request, pk):
     uploaded = get_object_or_404(UploadedFile, pk=pk)
     if not can_download_file(request.user, uploaded):
         raise PermissionDenied
+    log_event(
+        actor=request.user,
+        action=AuditLogEntry.Action.FILE_DOWNLOADED,
+        description=f"Downloaded “{uploaded.original_filename}” from survey “{uploaded.survey.name}”.",
+        target=uploaded,
+        project=uploaded.survey.project,
+    )
     return stream_private_file(
         uploaded.stored_path,
         download_name=uploaded.original_filename,

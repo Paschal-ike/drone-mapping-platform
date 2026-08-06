@@ -3,6 +3,8 @@ from decimal import Decimal
 from django.core.exceptions import PermissionDenied, ValidationError
 
 from accounts.models import User
+from audit.models import AuditLogEntry
+from audit.services import log_event
 from measurements.geometry import line_length_meters, polygon_area_sq_meters
 from measurements.models import Measurement
 from measurements.permissions import can_delete_measurement, can_save_measurement
@@ -52,7 +54,7 @@ def save_measurement(
         value = Decimal(str(round(polygon_area_sq_meters(geometry["coordinates"][0]), 3)))
         unit = "m²"
 
-    return Measurement.objects.create(
+    measurement = Measurement.objects.create(
         survey=survey,
         measurement_type=measurement_type,
         label=label,
@@ -61,6 +63,16 @@ def save_measurement(
         unit=unit,
         created_by=actor,
     )
+    log_event(
+        actor=actor,
+        action=AuditLogEntry.Action.MEASUREMENT_SAVED,
+        description=f"Saved a {measurement_type} measurement on survey “{survey.name}”"
+        + (f" ({value} {unit})" if value is not None else "")
+        + ".",
+        target=measurement,
+        project=survey.project,
+    )
+    return measurement
 
 
 def delete_measurement(*, measurement: Measurement, actor: User) -> None:

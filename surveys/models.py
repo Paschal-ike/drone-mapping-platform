@@ -12,22 +12,36 @@ class DroneSurvey(TimeStampedModel):
         PROCESSED = "processed", "Processed"
         APPROVED = "approved", "Approved"
         REJECTED = "rejected", "Rejected"
+        ARCHIVED = "archived", "Archived"
 
     site = models.ForeignKey("projects.Site", on_delete=models.CASCADE, related_name="surveys")
     name = models.CharField(max_length=255)
     notes = models.TextField(blank=True)
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.DRAFT)
     flown_at = models.DateField("Date flown", null=True, blank=True)
+
+    # Free-text rather than a User FK — the person flying the drone in the
+    # field is frequently not a registered platform user.
+    drone_model = models.CharField(max_length=100, blank=True)
+    pilot = models.CharField(max_length=150, blank=True)
+    # Populated automatically from the uploaded orthomosaic's own GeoTIFF tags
+    # (see processing.services.do_build_orthomosaic) — the *source* CRS
+    # before we reproject to WGS84 for the Leaflet viewer, e.g. "EPSG:32610".
+    coordinate_reference_system = models.CharField(max_length=32, blank=True)
+
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="surveys_created"
     )
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="surveys_approved"
+    )
 
-    # Populated by processing.services.do_run_reconstruction — paths relative to PRIVATE_MEDIA_ROOT.
+    # Populated by processing.services.do_build_orthomosaic / do_build_model — paths relative to PRIVATE_MEDIA_ROOT.
     orthomosaic_path = models.CharField(max_length=500, blank=True)
     model_glb_path = models.CharField(max_length=500, blank=True)
     # Real WGS84 bounds ({south, west, north, east}) when orthomosaic_path came
-    # from a georeferenced upload; null when it's the stub-composited preview
-    # collage, in which case viewers.selectors falls back to EXIF-derived bounds.
+    # from a georeferenced upload; null when it's the stub placeholder, in
+    # which case viewers.selectors falls back to a fixed default location.
     orthomosaic_bounds = models.JSONField(null=True, blank=True)
 
     class Meta:

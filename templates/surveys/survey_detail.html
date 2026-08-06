@@ -45,6 +45,14 @@
       <a href="{% url 'surveys:survey_edit' survey.pk %}" class="btn btn-outline-secondary btn-sm">
         <i class="bi bi-pencil me-1"></i>Edit
       </a>
+      {% if survey.status == "approved" or survey.status == "rejected" %}
+        <form method="post" action="{% url 'surveys:survey_archive' survey.pk %}" onsubmit="return confirm('Archive this survey?');">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-archive me-1"></i>Archive
+          </button>
+        </form>
+      {% endif %}
     {% endif %}
     {% if can_approve and survey.status == "processed" %}
       <form method="post" action="{% url 'surveys:survey_approve' survey.pk %}" onsubmit="return confirm('Approve this survey?');">
@@ -57,6 +65,21 @@
         <i class="bi bi-x-lg me-1"></i>Reject
       </button>
     {% endif %}
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body">
+    <h2 class="h6 mb-3">Survey Details</h2>
+    <dl class="row mb-0 small">
+      <dt class="col-sm-3 text-muted">Drone model</dt><dd class="col-sm-3">{{ survey.drone_model|default:"—" }}</dd>
+      <dt class="col-sm-3 text-muted">Pilot</dt><dd class="col-sm-3">{{ survey.pilot|default:"—" }}</dd>
+      <dt class="col-sm-3 text-muted">Coordinate reference system</dt><dd class="col-sm-3">{{ survey.coordinate_reference_system|default:"—" }}</dd>
+      <dt class="col-sm-3 text-muted">Created by</dt><dd class="col-sm-3">{{ survey.created_by }}</dd>
+      {% if survey.approved_by %}
+        <dt class="col-sm-3 text-muted">Approved by</dt><dd class="col-sm-3">{{ survey.approved_by }}</dd>
+      {% endif %}
+    </dl>
   </div>
 </div>
 

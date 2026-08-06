@@ -6,6 +6,7 @@ from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 
 from api.permissions import (
     MeasurementObjectPermission,
@@ -15,6 +16,7 @@ from api.permissions import (
     UploadedFileObjectPermission,
 )
 from api.serializers import (
+    AuditLogEntrySerializer,
     DroneSurveySerializer,
     MeasurementSerializer,
     ProcessingJobSerializer,
@@ -23,6 +25,7 @@ from api.serializers import (
     SurveyRejectSerializer,
     UploadedFileSerializer,
 )
+from audit import selectors as audit_selectors
 from measurements import selectors as measurement_selectors
 from measurements import services as measurement_services
 from processing.services import start_processing
@@ -126,6 +129,12 @@ class DroneSurveyViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         return survey_selectors.surveys_visible_to(self.request.user).select_related("processing_job")
 
+    def get_throttles(self):
+        if self.action == "start_processing_action":
+            self.throttle_scope = "processing_retry"
+            return [ScopedRateThrottle()]
+        return super().get_throttles()
+
     def perform_create(self, serializer):
         survey = _translate_django_errors(
             survey_services.create_survey,
@@ -133,6 +142,8 @@ class DroneSurveyViewSet(viewsets.ModelViewSet):
             name=serializer.validated_data["name"],
             notes=serializer.validated_data.get("notes", ""),
             flown_at=serializer.validated_data.get("flown_at"),
+            drone_model=serializer.validated_data.get("drone_model", ""),
+            pilot=serializer.validated_data.get("pilot", ""),
             created_by=self.request.user,
         )
         serializer.instance = survey
@@ -144,6 +155,8 @@ class DroneSurveyViewSet(viewsets.ModelViewSet):
             survey=instance,
             name=serializer.validated_data.get("name", instance.name),
             notes=serializer.validated_data.get("notes", instance.notes),
+            drone_model=serializer.validated_data.get("drone_model", instance.drone_model),
+            pilot=serializer.validated_data.get("pilot", instance.pilot),
             flown_at=serializer.validated_data.get("flown_at", instance.flown_at),
             actor=self.request.user,
         )
@@ -170,6 +183,12 @@ class DroneSurveyViewSet(viewsets.ModelViewSet):
         survey = self.get_object()
         job = _translate_django_errors(start_processing, survey=survey, actor=request.user)
         return Response(ProcessingJobSerializer(job).data, status=status.HTTP_202_ACCEPTED)
+
+    @action(detail=True, methods=["post"])
+    def archive(self, request, pk=None):
+        survey = self.get_object()
+        _translate_django_errors(survey_services.archive_survey, survey=survey, actor=request.user)
+        return Response(self.get_serializer(survey).data)
 
 
 class UploadedFileViewSet(viewsets.ReadOnlyModelViewSet):
@@ -211,3 +230,18 @@ class MeasurementViewSet(viewsets.ModelViewSet):
 
     def perform_destroy(self, instance):
         _translate_django_errors(measurement_services.delete_measurement, measurement=instance, actor=self.request.user)
+
+
+class AuditLogEntryViewSet(viewsets.ReadOnlyModelViewSet):
+    """Read-only by construction (ReadOnlyModelViewSet exposes no write
+    actions) — audit records must not be editable via the API, same as the
+    admin site (audit.admin.AuditLogEntryAdmin denies add/change there too)."""
+
+    serializer_class = AuditLogEntrySerializer
+    permission_classes = [IsAuthenticated]
+    filterset_fields = ["action", "project"]
+    search_fields = ["description"]
+    ordering_fields = ["created_at"]
+
+    def get_queryset(self):
+        return audit_selectors.entries_visible_to(self.request.user).select_related("actor", "project", "content_type")
