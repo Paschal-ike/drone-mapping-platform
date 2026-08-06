@@ -98,21 +98,15 @@ STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
-# Public MEDIA is intentionally unused for survey assets — everything survey-related
-# (raw uploads, previews, orthomosaics, GLB models) is private and only ever served
-# through the authenticated, permission-checked view in common.views.serve_protected_file.
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 PRIVATE_MEDIA_ROOT = env("PRIVATE_MEDIA_ROOT", default=str(BASE_DIR / "private_media"))
 PRIVATE_MEDIA_ROOT = Path(PRIVATE_MEDIA_ROOT)
-PRIVATE_MEDIA_URL_PREFIX = "files"  # -> /files/<token>/...
+PRIVATE_MEDIA_URL_PREFIX = "files" 
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# ---------------------------------------------------------------------------
-# Celery
-# ---------------------------------------------------------------------------
 CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="redis://127.0.0.1:6379/0")
 CELERY_RESULT_BACKEND = "django-db"
 CELERY_CACHE_BACKEND = "django-cache"
@@ -123,12 +117,6 @@ CELERY_TASK_TRACK_STARTED = True
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 
-# ---------------------------------------------------------------------------
-# Cache — backs rate limiting (common.ratelimit + DRF throttles below).
-# Redis-based rather than the default in-process LocMemCache so limits are
-# correctly shared across multiple worker processes, not just per-process.
-# Separate DB index from Celery's broker (db 0) to keep keyspaces apart.
-# ---------------------------------------------------------------------------
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
@@ -136,20 +124,11 @@ CACHES = {
     }
 }
 
-# ---------------------------------------------------------------------------
-# Rate limiting — configurable via env so ops can tune without a code change.
-# Applied both to plain Django views (common.ratelimit.rate_limit) and DRF
-# endpoints (DEFAULT_THROTTLE_RATES below) since this project's upload/retry
-# endpoints are template views, not DRF viewsets.
-# ---------------------------------------------------------------------------
 RATE_LIMIT_LOGIN_PER_MIN = env.int("RATE_LIMIT_LOGIN_PER_MIN", default=5)
 RATE_LIMIT_UPLOAD_PER_MIN = env.int("RATE_LIMIT_UPLOAD_PER_MIN", default=10)
 RATE_LIMIT_PROCESSING_RETRY_PER_MIN = env.int("RATE_LIMIT_PROCESSING_RETRY_PER_MIN", default=5)
 RATE_LIMIT_API_GENERAL_PER_MIN = env.int("RATE_LIMIT_API_GENERAL_PER_MIN", default=100)
 
-# ---------------------------------------------------------------------------
-# Django REST Framework / drf-spectacular
-# ---------------------------------------------------------------------------
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.SessionAuthentication",
@@ -185,49 +164,17 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
 }
 
-# ---------------------------------------------------------------------------
-# Upload limits / validation
-# ---------------------------------------------------------------------------
 MAX_UPLOAD_FILE_SIZE_MB = env.int("MAX_UPLOAD_FILE_SIZE_MB", default=500)
-# Only pre-processed deliverables are accepted — a georeferenced orthomosaic
-# (.tif/.tiff) and/or a 3D model (.glb, the self-contained glTF binary
-# format — plain .gltf is JSON referencing external .bin/texture files, which
-# doesn't fit a single-file upload). Raw drone photos are not uploaded at
-# all; see uploads/services.py and processing/services.py.
+
 ALLOWED_UPLOAD_EXTENSIONS = [".tif", ".tiff", ".glb"]
 
-DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # 10MB — files stream to disk beyond this
+DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  
 FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 
-# Pillow refuses to open images above this pixel count as a decompression-
-# bomb guard (default ~179 megapixels — far too small for a real orthomosaic,
-# which can legitimately be several gigapixels for a large site). Applied to
-# PIL.Image.MAX_IMAGE_PIXELS in common.apps.CommonConfig.ready(). Sized with
-# headroom over what a compressed file up to MAX_UPLOAD_FILE_SIZE_MB could
-# plausibly decompress to — not disabled outright, since that would remove
-# the decompression-bomb protection entirely rather than just right-size it.
 MAX_IMAGE_PIXELS = env.int("MAX_IMAGE_PIXELS", default=6_000_000_000)
 
-# Separate, much tighter cap: MAX_IMAGE_PIXELS above only guards against
-# obviously-fake/malicious images (a tiny file claiming absurd dimensions);
-# it does not mean fully decoding an image that size into RAM is safe on
-# this machine. Pillow has no streaming/tiled decoder for arbitrary TIFF
-# compression, so rendering a GeoTIFF to a web image needs the whole thing
-# in memory at once (~4 bytes/pixel once converted to RGBA). A file at the
-# old, more permissive limit was observed to crash a worker with
-# MemoryError. Tune this to your machine's available RAM if you hit it
-# with a legitimately large file — it's deliberately conservative by
-# default rather than crash-and-retry-forever.
 MAX_SAFE_DECODE_PIXELS = env.int("MAX_SAFE_DECODE_PIXELS", default=500_000_000)
 
-# ---------------------------------------------------------------------------
-# Processing pipeline
-# ---------------------------------------------------------------------------
-# Swap for a real photogrammetry engine (e.g. one wrapping OpenDroneMap) by
-# pointing this at a class implementing processing.engines.ProcessingEngine.
 PROCESSING_ENGINE = env("PROCESSING_ENGINE", default="processing.engines.StubEngine")
 
-# How many times a FAILED job may be re-triggered before start_processing
-# refuses further attempts (a fresh upload resets the count to 0 — this
-# caps retrying the *same* failure blindly, not overall processing runs).
 MAX_PROCESSING_RETRIES = env.int("MAX_PROCESSING_RETRIES", default=3)

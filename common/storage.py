@@ -8,9 +8,10 @@ back via FileResponse (see e.g. uploads.views.download_file).
 from pathlib import Path
 
 from django.conf import settings
+from django.core.exceptions import SuspiciousFileOperation
 from django.core.files.storage import FileSystemStorage
 from django.http import FileResponse
-from django.core.exceptions import SuspiciousFileOperation
+from django.utils.http import content_disposition_header
 
 private_storage = FileSystemStorage(location=str(settings.PRIVATE_MEDIA_ROOT))
 
@@ -38,5 +39,12 @@ def stream_private_file(
     if not absolute_path.is_file():
         raise FileNotFoundError(relative_path)
     response = FileResponse(open(absolute_path, "rb"), content_type=content_type)
-    response["Content-Disposition"] = f'{disposition}; filename="{download_name}"'
+    # download_name traces back to client-supplied data (the uploaded
+    # file's original filename) — build the header via Django's RFC
+    # 6266-aware helper rather than interpolating it directly, since a
+    # filename containing a literal `"` could otherwise break out of the
+    # filename="..." quoting.
+    response["Content-Disposition"] = content_disposition_header(
+        as_attachment=disposition == "attachment", filename=download_name
+    )
     return response

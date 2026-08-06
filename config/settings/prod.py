@@ -7,12 +7,16 @@ ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS")
 
 SECURE_SSL_REDIRECT = True
 SESSION_COOKIE_SECURE = True
+SESSION_COOKIE_HTTPONLY = True
+# NOT True: our own JS (upload.js, viewer_2d.js) reads document.cookie for
+# the CSRF token to set the X-CSRFToken header on fetch/XHR calls.
 CSRF_COOKIE_SECURE = True
+CSRF_COOKIE_HTTPONLY = False
 SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SECURE_HSTS_PRELOAD = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
-SECURE_BROWSER_XSS_FILTER = True
+SECURE_REFERRER_POLICY = "same-origin"
 X_FRAME_OPTIONS = "DENY"
 
 # Behind a reverse proxy (nginx) terminating TLS.
