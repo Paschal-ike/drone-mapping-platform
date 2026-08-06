@@ -89,6 +89,13 @@ LOGIN_URL = "accounts:login"
 LOGIN_REDIRECT_URL = "projects:dashboard"
 LOGOUT_REDIRECT_URL = "accounts:login"
 
+# Session-backed rather than the default cookie-first FallbackStorage: a
+# message set right before a redirect (e.g. a failed login) otherwise races
+# other near-simultaneous requests (favicon, CDN assets) over whose
+# Set-Cookie "wins", which can make the message flash and then disappear.
+# Session storage is keyed by the stable sessionid cookie, so it isn't racy.
+MESSAGE_STORAGE = "django.contrib.messages.storage.session.SessionStorage"
+
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
 USE_I18N = True
