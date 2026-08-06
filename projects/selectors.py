@@ -16,6 +16,14 @@ def sites_for_project(project: Project) -> QuerySet[Site]:
     return project.sites.select_related("created_by")
 
 
+def sites_visible_to(user: User) -> QuerySet[Site]:
+    if not user.is_authenticated:
+        return Site.objects.none()
+    if user.is_administrator:
+        return Site.objects.all()
+    return Site.objects.filter(project__memberships__user=user).distinct()
+
+
 def addable_members_for_project(project: Project) -> QuerySet[User]:
     """Users not already members of the project — for the 'add member' form."""
     existing_ids = project.memberships.values_list("user_id", flat=True)

@@ -23,6 +23,7 @@ INSTALLED_APPS = [
     "django.contrib.humanize",
     # Third-party
     "rest_framework",
+    "rest_framework.authtoken",
     "django_filters",
     "drf_spectacular",
     "widget_tweaks",
