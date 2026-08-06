@@ -5,7 +5,7 @@
 <title>{% block title %}{{ SITE_NAME }}{% endblock %}</title>
 {% block extra_head %}{% endblock %}
 </head>
-<body class="d-flex align-items-center justify-content-center vh-100" style="background-color: var(--brand-navy, #0f2942);">
+<body class="d-flex align-items-center justify-content-center min-vh-100 py-4" style="background-color: var(--brand-navy, #0f2942);">
 <div class="auth-card">
   {% if messages %}
     {% for message in messages %}
