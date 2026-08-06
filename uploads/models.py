@@ -21,6 +21,12 @@ class UploadedFile(TimeStampedModel):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="uploaded_files"
     )
 
+    # Detected at ingest time (common.geotiff) — a .tif/.tiff carrying real
+    # GeoTIFF georeferencing tags, as opposed to a raw camera photo. When
+    # present, the processing pipeline uses it directly as the orthomosaic
+    # instead of compositing a stub from preview thumbnails.
+    is_orthomosaic = models.BooleanField(default=False)
+
     # Populated by processing.services.do_extract_metadata / do_generate_previews.
     preview_path = models.CharField(max_length=500, blank=True)
     latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)

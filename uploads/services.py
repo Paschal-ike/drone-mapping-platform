@@ -7,6 +7,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from accounts.models import User
 from audit.models import AuditLogEntry
 from audit.services import log_event
+from common.geotiff import read_geotiff_bounds
 from common.storage import resolve_private_path
 from surveys.models import DroneSurvey
 from surveys.services import transition_status
@@ -47,6 +48,8 @@ def ingest_file(*, survey: DroneSurvey, uploaded_file, uploaded_by: User) -> Upl
         .first()
     )
 
+    is_orthomosaic = ext in {".tif", ".tiff"} and read_geotiff_bounds(absolute_path) is not None
+
     record = UploadedFile.objects.create(
         survey=survey,
         original_filename=Path(uploaded_file.name).name,
@@ -56,6 +59,7 @@ def ingest_file(*, survey: DroneSurvey, uploaded_file, uploaded_by: User) -> Upl
         content_type=uploaded_file.content_type or "",
         is_duplicate=duplicate_of is not None,
         duplicate_of=duplicate_of,
+        is_orthomosaic=is_orthomosaic,
         uploaded_by=uploaded_by,
     )
 

@@ -1,10 +1,12 @@
 """
-The StubEngine (processing/engines.py) doesn't do real ortho-rectification,
-so the generated orthomosaic has no true geospatial bounds. We derive a
-reasonable bounding box from the uploaded images' own EXIF GPS coordinates
-(extracted in the processing pipeline) instead of hand-waving a fixed
-rectangle — the moment a real photogrammetry engine is plugged in, its own
-computed bounds should replace this.
+When a survey's orthomosaic came from a real georeferenced upload
+(processing.services.do_run_reconstruction detected a GeoTIFF), its true
+WGS84 bounds are already stored on survey.orthomosaic_bounds — use those.
+
+Otherwise the orthomosaic is the StubEngine's composited preview collage,
+which has no real geospatial bounds, so we derive a reasonable bounding box
+from the uploaded images' own EXIF GPS coordinates instead of hand-waving a
+fixed rectangle.
 """
 from decimal import Decimal
 
@@ -20,6 +22,9 @@ DEFAULT_CENTER_LNG = Decimal("-122.084000")
 
 
 def get_orthomosaic_bounds(survey: DroneSurvey) -> dict:
+    if survey.orthomosaic_bounds:
+        return survey.orthomosaic_bounds
+
     coords = list(
         survey.uploaded_files.exclude(latitude=None, longitude=None).values_list("latitude", "longitude")
     )

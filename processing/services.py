@@ -6,6 +6,7 @@ from django.utils.module_loading import import_string
 from accounts.models import User
 from audit.models import AuditLogEntry
 from audit.services import log_event
+from common.geotiff import read_geotiff_bounds, render_geotiff_to_jpeg
 from common.storage import resolve_private_path
 from processing import exif as exif_utils
 from processing.models import ProcessingJob, ProcessingLog
@@ -173,19 +174,34 @@ def do_run_reconstruction(job: ProcessingJob) -> None:
     model_absolute = resolve_private_path(model_relative)
     orthomosaic_absolute.parent.mkdir(parents=True, exist_ok=True)
 
-    preview_paths = [
-        resolve_private_path(f.preview_path)
-        for f in survey.uploaded_files.exclude(preview_path="")
-    ]
+    geotiff_upload = survey.uploaded_files.filter(is_orthomosaic=True).first()
+    bounds = None
+    if geotiff_upload is not None:
+        geotiff_absolute = resolve_private_path(geotiff_upload.stored_path)
+        bounds = read_geotiff_bounds(geotiff_absolute)
 
-    engine.generate_orthomosaic(survey, preview_paths, orthomosaic_absolute)
+    if geotiff_upload is not None and bounds is not None:
+        render_geotiff_to_jpeg(geotiff_absolute, orthomosaic_absolute)
+        log(
+            job,
+            "reconstruction",
+            f"Using georeferenced orthomosaic “{geotiff_upload.original_filename}” (real bounds).",
+        )
+    else:
+        preview_paths = [
+            resolve_private_path(f.preview_path)
+            for f in survey.uploaded_files.exclude(preview_path="")
+        ]
+        engine.generate_orthomosaic(survey, preview_paths, orthomosaic_absolute)
+        log(job, "reconstruction", f"No georeferenced orthomosaic found; generated stub composite using {engine_cls.__name__}.")
+
     engine.generate_mesh(survey, model_absolute)
 
     survey.orthomosaic_path = orthomosaic_relative
     survey.model_glb_path = model_relative
-    survey.save(update_fields=["orthomosaic_path", "model_glb_path", "updated_at"])
+    survey.orthomosaic_bounds = bounds.as_dict() if bounds is not None else None
+    survey.save(update_fields=["orthomosaic_path", "model_glb_path", "orthomosaic_bounds", "updated_at"])
 
-    log(job, "reconstruction", f"Generated orthomosaic and 3D model using {engine_cls.__name__}.")
     mark_step_progress(job, 90)
 
 

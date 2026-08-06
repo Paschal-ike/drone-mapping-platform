@@ -129,7 +129,14 @@
 {% if survey.orthomosaic_path %}
 <div class="card border-0 shadow-sm mt-4">
   <div class="card-body">
-    <h2 class="h6 mb-3">Processing Results</h2>
+    <h2 class="h6 mb-3">
+      Processing Results
+      {% if survey.orthomosaic_bounds %}
+        <span class="badge text-bg-info" title="Orthomosaic bounds come from a real georeferenced upload, not an estimate">
+          <i class="bi bi-geo-alt-fill"></i> Georeferenced
+        </span>
+      {% endif %}
+    </h2>
     <a href="{% url 'processing:download_orthomosaic' survey.pk %}" target="_blank">
       <img src="{% url 'processing:download_orthomosaic' survey.pk %}" class="img-fluid rounded border mb-2" style="max-height: 320px;" alt="Orthomosaic preview">
     </a>

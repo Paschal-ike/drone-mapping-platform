@@ -68,6 +68,11 @@
                 {% else %}
                   <span class="badge text-bg-success">OK</span>
                 {% endif %}
+                {% if f.is_orthomosaic %}
+                  <span class="badge text-bg-info" title="Detected as a georeferenced orthomosaic">
+                    <i class="bi bi-geo-alt-fill"></i> Orthomosaic
+                  </span>
+                {% endif %}
               </td>
               <td>{{ f.uploaded_by }}</td>
               <td><a href="{% url 'uploads:download_file' f.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-download"></i></a></td>

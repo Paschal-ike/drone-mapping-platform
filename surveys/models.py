@@ -25,6 +25,10 @@ class DroneSurvey(TimeStampedModel):
     # Populated by processing.services.do_run_reconstruction — paths relative to PRIVATE_MEDIA_ROOT.
     orthomosaic_path = models.CharField(max_length=500, blank=True)
     model_glb_path = models.CharField(max_length=500, blank=True)
+    # Real WGS84 bounds ({south, west, north, east}) when orthomosaic_path came
+    # from a georeferenced upload; null when it's the stub-composited preview
+    # collage, in which case viewers.selectors falls back to EXIF-derived bounds.
+    orthomosaic_bounds = models.JSONField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at"]
