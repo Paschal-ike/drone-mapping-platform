@@ -149,12 +149,18 @@
       <a href="{% url 'viewers:viewer_2d' survey.pk %}" class="btn btn-sm btn-primary">
         <i class="bi bi-map me-1"></i>Open 2D Map
       </a>
-      <a href="{% url 'viewers:viewer_3d' survey.pk %}" class="btn btn-sm btn-primary">
-        <i class="bi bi-badge-3d me-1"></i>Open 3D Model
-      </a>
-      <a href="{% url 'processing:download_model' survey.pk %}" class="btn btn-sm btn-outline-secondary">
-        <i class="bi bi-download me-1"></i>Download GLB
-      </a>
+      {% if has_real_model %}
+        <a href="{% url 'viewers:viewer_3d' survey.pk %}" class="btn btn-sm btn-primary">
+          <i class="bi bi-badge-3d me-1"></i>Open 3D Model
+        </a>
+        <a href="{% url 'processing:download_model' survey.pk %}" class="btn btn-sm btn-outline-secondary">
+          <i class="bi bi-download me-1"></i>Download GLB
+        </a>
+      {% else %}
+        <button type="button" class="btn btn-sm btn-outline-secondary" disabled title="No 3D model has been uploaded for this survey">
+          <i class="bi bi-badge-3d me-1"></i>3D Model Not Available Yet
+        </button>
+      {% endif %}
     </div>
   </div>
 </div>
