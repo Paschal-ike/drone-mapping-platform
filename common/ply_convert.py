@@ -128,6 +128,17 @@ def convert_ply_to_glb(
     verts = ply["vertex"]
     positions = np.column_stack([verts["x"], verts["y"], verts["z"]]).astype("<f4")
 
+    # Source PLY coordinates are in the survey's raw local coordinate system,
+    # often thousands of units from the origin. Re-center before anything
+    # else: GLB stores positions as 32-bit float, and far from the origin
+    # that precision is wasted on the offset instead of on actual geometric
+    # detail -- the practical effect is the 3D viewer being unable to zoom
+    # in close without the camera's near-clip plane (and float precision)
+    # falling apart. Every downstream step operates on the recentered
+    # coordinates, so the GLB comes out centered near the origin naturally.
+    bbox_center = (positions.min(axis=0) + positions.max(axis=0)) / 2
+    positions = positions - bbox_center.astype("<f4")
+
     faces = ply["face"]
     face_vidx_all = np.stack(faces["vertex_indices"]).astype(np.int64)
     face_texcoord_all = np.stack(faces["texcoord"]).astype("<f4")

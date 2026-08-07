@@ -36,7 +36,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const center = box.getCenter(new THREE.Vector3());
     const maxDim = Math.max(size.x, size.y, size.z) || 1;
     camera.position.copy(center).add(new THREE.Vector3(maxDim, maxDim, maxDim));
-    camera.near = maxDim / 100;
+    // near/1000 rather than /100: a near-clip plane scaled too coarsely to
+    // an elongated model's largest dimension stops the camera from getting
+    // close enough to see fine detail long before OrbitControls' own zoom
+    // limit would -- the model just clips out of view instead.
+    camera.near = maxDim / 1000;
     camera.far = maxDim * 100;
     camera.updateProjectionMatrix();
     controls.target.copy(center);
