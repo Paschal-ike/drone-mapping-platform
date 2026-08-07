@@ -48,6 +48,31 @@
     </div>
   </div>
 </div>
+
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body">
+    <label class="form-label" for="archive-input">Or upload a .zip archive</label>
+    <input
+      type="file"
+      id="archive-input"
+      class="form-control"
+      accept=".zip"
+      data-upload-url="{% url 'uploads:upload_archive' survey.pk %}"
+    >
+    <div class="form-text">
+      For large output folders (thousands of files) — zip the whole thing and upload it as one file
+      instead of picking it with the folder selector above. The server extracts it, scans every file, and
+      automatically keeps only real deliverables (orthomosaic, 3D model, and a tile pyramid if the tool
+      that produced it includes one) — everything else is discarded.
+    </div>
+    <div id="archive-import-panel" class="mt-3 d-none">
+      <div class="progress mb-2" style="height: 10px;">
+        <div id="archive-import-bar" class="progress-bar progress-bar-striped progress-bar-animated" style="width: 100%;"></div>
+      </div>
+      <p id="archive-import-status" class="small text-muted mb-0">Uploading archive&hellip;</p>
+    </div>
+  </div>
+</div>
 {% else %}
 <div class="alert alert-secondary">You do not have permission to upload files to this survey.</div>
 {% endif %}
@@ -97,4 +122,5 @@
 {% endblock %}
 {% block extra_scripts %}
   <script src="{% static 'js/upload.js' %}"></script>
+  <script src="{% static 'js/upload_archive.js' %}"></script>
 {% endblock %}

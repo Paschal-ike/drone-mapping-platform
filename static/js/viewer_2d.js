@@ -30,7 +30,19 @@
       maxZoom: 22,
     }).addTo(map);
 
-    const orthoLayer = L.imageOverlay(config.orthomosaicUrl, latLngBounds, { opacity: 0.9 }).addTo(map);
+    // A harvested tile pyramid (see uploads.archive) stays sharp at any
+    // zoom level; fall back to the single flat orthomosaic image for
+    // surveys that don't have one (e.g. uploaded a raw .tif directly
+    // rather than through the archive-import flow).
+    const orthoLayer = config.tileUrlTemplate
+      ? L.tileLayer(config.tileUrlTemplate, {
+          minZoom: 0,
+          maxNativeZoom: parseInt(config.tileMaxZoom, 10),
+          maxZoom: parseInt(config.tileMaxZoom, 10) + 3,
+          bounds: latLngBounds,
+          opacity: 0.9,
+        }).addTo(map)
+      : L.imageOverlay(config.orthomosaicUrl, latLngBounds, { opacity: 0.9 }).addTo(map);
     map.fitBounds(latLngBounds);
 
     const measurementsLayer = L.featureGroup().addTo(map);

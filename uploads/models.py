@@ -38,3 +38,46 @@ class UploadedFile(TimeStampedModel):
 
     def __str__(self) -> str:
         return self.original_filename
+
+
+class ArchiveImportJob(TimeStampedModel):
+    """
+    Tracks a background scan of an uploaded .zip: photogrammetry tool output
+    folders routinely contain thousands of files (raw photos, intermediate
+    reports, logs), of which only a handful are real deliverables. Rather
+    than make the user pick through them via the folder-upload picker (which
+    also burns through the per-file upload rate limit), this scans every
+    extracted file through the same validation uploads.services.ingest_file
+    uses, keeps only genuine orthomosaic/model matches, and discards the
+    rest -- see uploads.archive / uploads.tasks.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        RUNNING = "running", "Running"
+        SUCCEEDED = "succeeded", "Succeeded"
+        FAILED = "failed", "Failed"
+
+    survey = models.ForeignKey(
+        "surveys.DroneSurvey", on_delete=models.CASCADE, related_name="archive_import_jobs"
+    )
+    triggered_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
+    original_filename = models.CharField(max_length=255, blank=True)
+
+    files_scanned = models.PositiveIntegerField(default=0)
+    files_kept = models.PositiveIntegerField(default=0)
+    files_skipped = models.PositiveIntegerField(default=0)
+    tile_pyramid_found = models.BooleanField(default=False)
+
+    error_message = models.TextField(blank=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"ArchiveImportJob(survey={self.survey_id}, status={self.status})"

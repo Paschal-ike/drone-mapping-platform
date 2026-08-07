@@ -44,6 +44,16 @@ class DroneSurvey(TimeStampedModel):
     # which case viewers.selectors falls back to a fixed default location.
     orthomosaic_bounds = models.JSONField(null=True, blank=True)
 
+    # A pre-rendered Web Mercator XYZ tile pyramid harvested from an uploaded
+    # archive (see uploads.archive) -- some photogrammetry tools (e.g. DJI
+    # Terra) already produce one as {tile_path}/{z}/{x}/{y}.png. When present,
+    # the 2D viewer uses it via L.tileLayer instead of the single flat
+    # orthomosaic_path image, since real tiles stay sharp at any zoom level
+    # rather than being one downsampled image the browser has to stretch.
+    tile_path = models.CharField(max_length=500, blank=True)
+    tile_min_zoom = models.PositiveSmallIntegerField(null=True, blank=True)
+    tile_max_zoom = models.PositiveSmallIntegerField(null=True, blank=True)
+
     class Meta:
         ordering = ["-created_at"]
         verbose_name = "drone survey"

@@ -13,7 +13,7 @@ from common.storage import stream_private_file
 from surveys.models import DroneSurvey
 from surveys.permissions import can_view_survey
 from uploads import selectors, services
-from uploads.models import UploadedFile
+from uploads.models import ArchiveImportJob, UploadedFile
 from uploads.permissions import can_download_file, can_upload_to_survey
 
 
@@ -57,6 +57,50 @@ def upload_file(request, survey_id):
             "download_url": reverse("uploads:download_file", args=[record.id]),
         },
         status=201,
+    )
+
+
+@login_required
+@require_POST
+@rate_limit("archive_upload", limit=settings.RATE_LIMIT_ARCHIVE_UPLOAD_PER_MIN)
+def upload_archive(request, survey_id):
+    survey = get_object_or_404(DroneSurvey, pk=survey_id)
+    if not can_upload_to_survey(request.user, survey):
+        raise PermissionDenied
+
+    uploaded = request.FILES.get("file")
+    if not uploaded:
+        return JsonResponse({"error": "No file provided."}, status=400)
+
+    try:
+        job = services.start_archive_import(survey=survey, uploaded_file=uploaded, uploaded_by=request.user)
+    except ValidationError as exc:
+        return JsonResponse({"error": "; ".join(exc.messages)}, status=400)
+
+    from uploads.tasks import import_archive
+
+    import_archive.delay(job.id)
+
+    return JsonResponse(
+        {"job_id": job.id, "status_url": reverse("uploads:archive_import_status", args=[job.id])},
+        status=202,
+    )
+
+
+@login_required
+def archive_import_status(request, job_id):
+    job = get_object_or_404(ArchiveImportJob.objects.select_related("survey"), pk=job_id)
+    if not can_view_survey(request.user, job.survey):
+        raise PermissionDenied
+    return JsonResponse(
+        {
+            "status": job.status,
+            "files_scanned": job.files_scanned,
+            "files_kept": job.files_kept,
+            "files_skipped": job.files_skipped,
+            "tile_pyramid_found": job.tile_pyramid_found,
+            "error_message": job.error_message,
+        }
     )
 
 

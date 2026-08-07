@@ -134,6 +134,7 @@ CACHES = {
 RATE_LIMIT_LOGIN_PER_MIN = env.int("RATE_LIMIT_LOGIN_PER_MIN", default=5)
 RATE_LIMIT_PASSWORD_RESET_PER_MIN = env.int("RATE_LIMIT_PASSWORD_RESET_PER_MIN", default=5)
 RATE_LIMIT_UPLOAD_PER_MIN = env.int("RATE_LIMIT_UPLOAD_PER_MIN", default=10)
+RATE_LIMIT_ARCHIVE_UPLOAD_PER_MIN = env.int("RATE_LIMIT_ARCHIVE_UPLOAD_PER_MIN", default=3)
 RATE_LIMIT_PROCESSING_RETRY_PER_MIN = env.int("RATE_LIMIT_PROCESSING_RETRY_PER_MIN", default=5)
 RATE_LIMIT_API_GENERAL_PER_MIN = env.int("RATE_LIMIT_API_GENERAL_PER_MIN", default=100)
 
@@ -176,8 +177,17 @@ MAX_UPLOAD_FILE_SIZE_MB = env.int("MAX_UPLOAD_FILE_SIZE_MB", default=500)
 
 ALLOWED_UPLOAD_EXTENSIONS = [".tif", ".tiff", ".glb", ".json"]
 
-DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  
+DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
+
+# Archive (.zip) upload: photogrammetry tool output folders routinely run to
+# thousands of files (raw photos, reports, logs) alongside a handful of real
+# deliverables -- see uploads.archive. Limits guard against zip bombs (a
+# small compressed file expanding to an absurd size/entry count) rather than
+# reflecting genuine expected archive sizes, which can be large.
+MAX_ARCHIVE_UPLOAD_SIZE_MB = env.int("MAX_ARCHIVE_UPLOAD_SIZE_MB", default=10_000)
+MAX_ARCHIVE_UNCOMPRESSED_MB = env.int("MAX_ARCHIVE_UNCOMPRESSED_MB", default=50_000)
+MAX_ARCHIVE_ENTRIES = env.int("MAX_ARCHIVE_ENTRIES", default=50_000)
 
 MAX_IMAGE_PIXELS = env.int("MAX_IMAGE_PIXELS", default=6_000_000_000)
 

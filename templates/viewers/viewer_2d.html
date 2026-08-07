@@ -53,6 +53,9 @@
 <div
   id="viewer-config"
   data-orthomosaic-url="{{ orthomosaic_url }}"
+  data-tile-url-template="{{ tile_url_template|default:'' }}"
+  data-tile-min-zoom="{{ tile_min_zoom|default:'' }}"
+  data-tile-max-zoom="{{ tile_max_zoom|default:'' }}"
   data-measurement-create-url="{{ measurement_create_url }}"
   data-can-save="{{ can_save_measurement|yesno:'1,0' }}"
 ></div>
