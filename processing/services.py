@@ -1,4 +1,5 @@
 import shutil
+from pathlib import Path
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -202,15 +203,21 @@ def do_build_model(job: ProcessingJob) -> None:
     survey = job.survey
     mark_running(job, "model")
 
-    model_relative = f"surveys/{survey.id}/model.glb"
-    model_absolute = resolve_private_path(model_relative)
-    model_absolute.parent.mkdir(parents=True, exist_ok=True)
-
     model_upload = survey.uploaded_files.filter(is_model=True).order_by("-created_at").first()
     if model_upload is not None:
+        # Preserve the uploaded format (.glb binary or .gltf-style .json) rather
+        # than always naming the stored file .glb -- GLTFLoader on the frontend
+        # auto-detects either from content, but the extension should still be honest.
+        model_ext = Path(model_upload.stored_path).suffix or ".glb"
+        model_relative = f"surveys/{survey.id}/model{model_ext}"
+        model_absolute = resolve_private_path(model_relative)
+        model_absolute.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(resolve_private_path(model_upload.stored_path), model_absolute)
         log(job, "model", f"Using uploaded 3D model “{model_upload.original_filename}”.")
     else:
+        model_relative = f"surveys/{survey.id}/model.glb"
+        model_absolute = resolve_private_path(model_relative)
+        model_absolute.parent.mkdir(parents=True, exist_ok=True)
         engine_cls = import_string(settings.PROCESSING_ENGINE)
         engine_cls().generate_mesh(survey, model_absolute)
         log(job, "model", "No 3D model uploaded; using placeholder.")

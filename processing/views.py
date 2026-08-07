@@ -85,6 +85,12 @@ def download_orthomosaic(request, survey_id):
     )
 
 
+_MODEL_CONTENT_TYPES = {
+    ".glb": "model/gltf-binary",
+    ".json": "model/gltf+json",
+}
+
+
 @login_required
 def download_model(request, survey_id):
     survey = get_object_or_404(DroneSurvey, pk=survey_id)
@@ -92,4 +98,6 @@ def download_model(request, survey_id):
         raise PermissionDenied
     if not survey.model_glb_path:
         raise PermissionDenied
-    return stream_private_file(survey.model_glb_path, download_name=f"{survey.name}-model.glb", content_type="model/gltf-binary")
+    ext = Path(survey.model_glb_path).suffix or ".glb"
+    content_type = _MODEL_CONTENT_TYPES.get(ext, "application/octet-stream")
+    return stream_private_file(survey.model_glb_path, download_name=f"{survey.name}-model{ext}", content_type=content_type)

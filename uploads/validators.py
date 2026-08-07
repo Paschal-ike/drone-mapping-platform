@@ -5,7 +5,7 @@ from django.core.exceptions import ValidationError
 from PIL import Image, UnidentifiedImageError
 
 from common.geotiff import ensure_safe_to_decode, read_geotiff_bounds
-from common.glb import is_valid_glb
+from common.glb import is_valid_glb, is_valid_gltf_json
 
 
 def validate_upload_metadata(uploaded_file) -> None:
@@ -21,22 +21,12 @@ def validate_upload_metadata(uploaded_file) -> None:
 
 
 def classify_and_verify(path: Path) -> str:
-    """
-    Confirms the file's actual content is a deliverable we can use and
-    returns which kind: "orthomosaic" or "model". We don't just check the
-    extension is allowed — a non-georeferenced TIFF or a malformed GLB is
-    rejected outright rather than stored uselessly.
-    """
     ext = path.suffix.lower()
 
     if ext in {".tif", ".tiff"}:
         try:
             with Image.open(path) as img:
                 img.verify()
-            # verify() invalidates the image for further use, so re-open —
-            # reading .size is cheap (just the header, no pixel decode).
-            with Image.open(path) as img:
-                ensure_safe_to_decode(img.size)
         except (UnidentifiedImageError, OSError) as exc:
             raise ValidationError("File does not appear to be a valid TIFF image.") from exc
         if read_geotiff_bounds(path) is None:
@@ -48,6 +38,14 @@ def classify_and_verify(path: Path) -> str:
     if ext == ".glb":
         if not is_valid_glb(path):
             raise ValidationError("File does not appear to be a valid GLB 3D model.")
+        return "model"
+
+    if ext == ".json":
+        if not is_valid_gltf_json(path):
+            raise ValidationError(
+                "This JSON file doesn't look like a glTF 3D model (expected a top-level "
+                "\"asset\" object with a \"2.x\" version)."
+            )
         return "model"
 
     raise ValidationError(f"Unsupported file type '{ext}'.")

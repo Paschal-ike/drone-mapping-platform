@@ -117,3 +117,24 @@ def is_valid_glb(path: Path) -> bool:
             return magic == _GLB_MAGIC and version == 2
     except OSError:
         return False
+
+
+def is_valid_gltf_json(path: Path) -> bool:
+    """
+    Structural check for the plain-JSON variant of glTF 2.0 (as opposed to
+    the binary .glb packaging is_valid_glb checks) — deliberately not a full
+    schema validation, just enough to distinguish an actual glTF document
+    from an arbitrary .json file: per spec, every glTF asset has a top-level
+    "asset" object with a "version" starting with "2".
+    """
+    try:
+        with open(path, "rb") as f:
+            data = json.load(f)
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+        return False
+    if not isinstance(data, dict):
+        return False
+    asset = data.get("asset")
+    if not isinstance(asset, dict):
+        return False
+    return str(asset.get("version", "")).startswith("2")
