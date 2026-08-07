@@ -4,6 +4,13 @@
     return match ? decodeURIComponent(match[2]) : null;
   }
 
+  function formatBytes(bytes) {
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+    if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+    return (bytes / (1024 * 1024 * 1024)).toFixed(2) + " GB";
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     const input = document.getElementById("archive-input");
     if (!input) return;
@@ -15,8 +22,50 @@
 
     function setFailed(message) {
       bar.className = "progress-bar bg-danger";
+      bar.style.width = "100%";
       statusEl.textContent = message;
       statusEl.classList.add("text-danger");
+    }
+
+    // The upload itself reports real byte-level progress (XMLHttpRequest,
+    // not fetch() -- fetch has no upload-progress event). Once the browser
+    // finishes sending the file, the server is scanning it asynchronously;
+    // that phase has no byte count to show, so the bar switches to an
+    // indeterminate striped animation until the job polls done.
+    function uploadArchive(file) {
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", uploadUrl);
+        xhr.setRequestHeader("X-CSRFToken", getCookie("csrftoken"));
+
+        xhr.upload.addEventListener("progress", (e) => {
+          if (!e.lengthComputable) return;
+          const pct = Math.round((e.loaded / e.total) * 100);
+          bar.className = "progress-bar";
+          bar.style.width = pct + "%";
+          statusEl.textContent = `Uploading ${file.name}… ${pct}% (${formatBytes(e.loaded)} / ${formatBytes(e.total)})`;
+        });
+
+        xhr.addEventListener("load", () => {
+          let data = {};
+          try {
+            data = JSON.parse(xhr.responseText);
+          } catch (err) {
+            /* handled by the status check below */
+          }
+          if (xhr.status === 202) {
+            resolve(data);
+          } else {
+            reject(new Error(data.error || "Upload failed."));
+          }
+        });
+
+        xhr.addEventListener("error", () => reject(new Error("Network error while uploading archive.")));
+
+        const formData = new FormData();
+        formData.append("file", file);
+        xhr.send(formData);
+      });
     }
 
     async function pollStatus(statusUrl) {
@@ -56,32 +105,21 @@
       if (!file) return;
 
       panel.classList.remove("d-none");
-      bar.className = "progress-bar progress-bar-striped progress-bar-animated";
-      bar.style.width = "100%";
-      statusEl.textContent = `Uploading ${file.name}…`;
+      bar.className = "progress-bar";
+      bar.style.width = "0%";
+      statusEl.textContent = `Uploading ${file.name}… 0%`;
       statusEl.classList.remove("text-danger");
 
-      const formData = new FormData();
-      formData.append("file", file);
-
-      let response;
+      let data;
       try {
-        response = await fetch(uploadUrl, {
-          method: "POST",
-          headers: { "X-CSRFToken": getCookie("csrftoken") },
-          body: formData,
-        });
+        data = await uploadArchive(file);
       } catch (err) {
-        setFailed("Network error while uploading archive.");
+        setFailed(err.message);
         return;
       }
 
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        setFailed(data.error || "Upload failed.");
-        return;
-      }
-
+      bar.className = "progress-bar progress-bar-striped progress-bar-animated";
+      bar.style.width = "100%";
       statusEl.textContent = "Scanning archive for deliverables…";
       pollStatus(data.status_url);
     });
