@@ -31,6 +31,19 @@ def start_processing_view(request, survey_id):
 
 
 @login_required
+@require_POST
+def clear_failed_job_view(request, survey_id):
+    survey = get_object_or_404(DroneSurvey, pk=survey_id)
+    try:
+        services.clear_failed_job(survey=survey, actor=request.user)
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+    else:
+        messages.success(request, "Cleared the failed processing job.")
+    return redirect("surveys:survey_detail", pk=survey.pk)
+
+
+@login_required
 def processing_status(request, survey_id):
     survey = get_object_or_404(DroneSurvey, pk=survey_id)
     if not can_view_processing(request.user, survey):

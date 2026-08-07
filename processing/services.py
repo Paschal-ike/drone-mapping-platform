@@ -120,6 +120,25 @@ def start_processing(*, survey: DroneSurvey, actor: User) -> ProcessingJob:
     return job
 
 
+def clear_failed_job(*, survey: DroneSurvey, actor: User) -> None:
+    if not can_trigger_processing(actor, survey):
+        raise PermissionDenied("You do not have permission to modify this survey's processing.")
+
+    job = getattr(survey, "processing_job", None)
+    if job is None or job.status != Status.FAILED:
+        raise ValidationError("There is no failed processing job to clear.")
+
+    job.delete()
+    transition_status(survey=survey, new_status=DroneSurvey.Status.UPLOADING, actor=actor)
+    log_event(
+        actor=actor,
+        action=AuditLogEntry.Action.PROCESSING_CLEARED,
+        description=f"Cleared the failed processing job for survey “{survey.name}”.",
+        target=survey,
+        project=survey.project,
+    )
+
+
 def do_validate_uploaded_files(job: ProcessingJob) -> None:
     survey = job.survey
     mark_running(job, "validate")

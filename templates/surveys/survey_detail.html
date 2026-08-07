@@ -35,6 +35,12 @@
             <i class="bi bi-arrow-clockwise me-1"></i>Retry Processing
           </button>
         </form>
+        <form method="post" action="{% url 'processing:clear_failed_job' survey.pk %}" onsubmit="return confirm('Clear this failed processing job? You can start a fresh attempt afterward.');">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-x-circle me-1"></i>Clear
+          </button>
+        </form>
       {% elif survey.status == "processed" %}
         <form method="post" action="{% url 'processing:start_processing' survey.pk %}">
           {% csrf_token %}
@@ -147,6 +153,11 @@
 <div class="alert alert-secondary mt-4">
   <i class="bi bi-cone-striped me-1"></i>
   Upload files to begin — the survey moves to Processing automatically once you start it from the upload page.
+</div>
+{% elif survey.status == "uploading" %}
+<div class="alert alert-secondary mt-4">
+  <i class="bi bi-cone-striped me-1"></i>
+  Ready to process — use “Start Processing” above once your files are uploaded.
 </div>
 {% endif %}
 

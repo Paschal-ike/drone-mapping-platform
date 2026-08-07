@@ -17,7 +17,7 @@ Status = DroneSurvey.Status
 ALLOWED_TRANSITIONS: dict[str, set[str]] = {
     Status.DRAFT: {Status.UPLOADING},
     Status.UPLOADING: {Status.PROCESSING, Status.DRAFT},
-    Status.PROCESSING: {Status.PROCESSED, Status.DRAFT},
+    Status.PROCESSING: {Status.PROCESSED, Status.DRAFT, Status.UPLOADING},
     Status.PROCESSED: {Status.APPROVED, Status.REJECTED, Status.PROCESSING},
     Status.REJECTED: {Status.UPLOADING, Status.ARCHIVED},
     Status.APPROVED: {Status.ARCHIVED},

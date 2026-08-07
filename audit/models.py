@@ -22,12 +22,13 @@ class AuditLogEntry(TimeStampedModel):
         FILE_DOWNLOADED = "file_downloaded", "File Downloaded"
         USER_CREATED = "user_created", "User Created"
         PASSWORD_CHANGED = "password_changed", "Password Changed"
+        PROCESSING_CLEARED = "processing_cleared", "Processing Cleared"
 
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="audit_entries"
     )
     action = models.CharField(max_length=32, choices=Action.choices)
-    description = models.CharField(max_length=255)
+    description = models.TextField()
     project = models.ForeignKey(
         "projects.Project", on_delete=models.SET_NULL, null=True, blank=True, related_name="audit_entries"
     )
