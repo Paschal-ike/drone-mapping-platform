@@ -7,6 +7,13 @@ from PIL import Image, UnidentifiedImageError
 from common.geotiff import read_geotiff_bounds
 from common.glb import is_valid_glb, is_valid_gltf_json
 
+# PIL's "F" mode is 32-bit floating point -- essentially never used for
+# actual photography (cameras produce integer digital counts), but exactly
+# how continuous scalar data like elevation gets stored. A DSM/DTM export
+# is a valid georeferenced TIFF just like a real orthomosaic, so georeferencing
+# alone can't tell them apart -- see classify_and_verify.
+_NON_PHOTOGRAPHIC_TIFF_MODES = {"F"}
+
 
 def validate_upload_metadata(uploaded_file) -> None:
     """Cheap checks that don't require reading the file body."""
@@ -26,9 +33,15 @@ def classify_and_verify(path: Path) -> str:
     if ext in {".tif", ".tiff"}:
         try:
             with Image.open(path) as img:
+                mode = img.mode
                 img.verify()
         except (UnidentifiedImageError, OSError) as exc:
             raise ValidationError("File does not appear to be a valid TIFF image.") from exc
+        if mode in _NON_PHOTOGRAPHIC_TIFF_MODES:
+            raise ValidationError(
+                "This TIFF looks like single-channel elevation/scientific data (e.g. a DSM/DTM export), "
+                "not photographic imagery, so it can't be used as an orthomosaic."
+            )
         if read_geotiff_bounds(path) is None:
             raise ValidationError(
                 "This TIFF doesn't contain GeoTIFF georeferencing data, so it can't be used as an orthomosaic."
