@@ -172,7 +172,7 @@
         </span>
       {% endif %}
       {% if has_real_model %}
-        <span class="badge text-bg-primary" title="3D model comes from an uploaded GLB, not the placeholder mesh">
+        <span class="badge text-bg-primary" title="3D model comes from an uploaded file, not the placeholder mesh">
           <i class="bi bi-badge-3d"></i> Real Model
         </span>
       {% endif %}
@@ -189,7 +189,7 @@
           <i class="bi bi-badge-3d me-1"></i>Open 3D Model
         </a>
         <a href="{% url 'processing:download_model' survey.pk %}" class="btn btn-sm btn-outline-secondary">
-          <i class="bi bi-download me-1"></i>Download GLB
+          <i class="bi bi-download me-1"></i>Download 3D Model
         </a>
       {% else %}
         <button type="button" class="btn btn-sm btn-outline-secondary" disabled title="No 3D model has been uploaded for this survey">
