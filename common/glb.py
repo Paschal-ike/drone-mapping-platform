@@ -1,17 +1,25 @@
 """
-glTF 2.0 binary (GLB) helpers — stdlib only (json + struct).
+glTF 2.0 / GLB helpers.
 
 write_stub_glb produces a small colored tetrahedron as a stand-in 3D model
 so the processing pipeline and Three.js viewer have a real, spec-valid
-asset when no real model was uploaded.
+asset when no real model was uploaded -- stdlib only (json + struct), no
+need for a full glTF library just to emit four hardcoded vertices.
 
 is_valid_glb is a lightweight structural check (magic bytes + version) used
 to validate uploaded .glb files — deliberately not a full parse, just enough
 to reject a file that clearly isn't a GLB.
+
+recenter_model_positions does need pygltflib/numpy -- unlike the above, it
+has to actually read and rewrite arbitrary uploaded models' vertex buffers.
 """
+import base64
 import json
 import struct
 from pathlib import Path
+
+import numpy as np
+import pygltflib
 
 _POSITIONS = [
     (0.0, 1.0, 0.0),
@@ -138,3 +146,105 @@ def is_valid_gltf_json(path: Path) -> bool:
     if not isinstance(asset, dict):
         return False
     return str(asset.get("version", "")).startswith("2")
+
+
+def _read_vec3_accessor(blob: bytes, gltf: pygltflib.GLTF2, accessor_index: int) -> np.ndarray:
+    accessor = gltf.accessors[accessor_index]
+    buffer_view = gltf.bufferViews[accessor.bufferView]
+    base_offset = (buffer_view.byteOffset or 0) + (accessor.byteOffset or 0)
+    stride = buffer_view.byteStride or 12  # tightly packed VEC3 float32 by default
+    if stride == 12:
+        return (
+            np.frombuffer(blob, dtype="<f4", count=accessor.count * 3, offset=base_offset)
+            .reshape(accessor.count, 3)
+            .copy()
+        )
+    result = np.empty((accessor.count, 3), dtype="<f4")
+    for i in range(accessor.count):
+        result[i] = np.frombuffer(blob, dtype="<f4", count=3, offset=base_offset + i * stride)
+    return result
+
+
+def _write_vec3_accessor(blob: bytearray, gltf: pygltflib.GLTF2, accessor_index: int, data: np.ndarray) -> None:
+    accessor = gltf.accessors[accessor_index]
+    buffer_view = gltf.bufferViews[accessor.bufferView]
+    base_offset = (buffer_view.byteOffset or 0) + (accessor.byteOffset or 0)
+    stride = buffer_view.byteStride or 12
+    packed = np.ascontiguousarray(data, dtype="<f4")
+    if stride == 12:
+        blob[base_offset : base_offset + packed.nbytes] = packed.tobytes()
+        return
+    for i in range(len(packed)):
+        offset = base_offset + i * stride
+        blob[offset : offset + 12] = packed[i].tobytes()
+
+
+def recenter_model_positions(path: Path) -> bool:
+    """
+    Shifts a glTF/GLB's POSITION data so its bounding-box center sits at the
+    origin, rewriting the file in place.
+
+    Source tools (photogrammetry software, CAD exports, whatever produced
+    the upload) frequently bake in real-world/survey coordinates -- UTM, a
+    local site grid, etc. -- that put the geometry thousands of units from
+    the origin. That's fine for the data itself, but it breaks the 3D
+    viewer's camera near/far-plane framing (which scales off the model's
+    size, not its position) and wastes float32 precision on the offset
+    rather than on actual geometric detail. This applies uniformly to any
+    model reaching the viewer -- a direct .glb/.json upload or a
+    PLY-converted one -- rather than leaving it to be patched per-source or
+    worked around in the viewer.
+
+    Returns False (no rewrite) if there's no POSITION data, or the model is
+    already centered closely enough not to matter.
+    """
+    ext = path.suffix.lower()
+    if ext == ".glb":
+        gltf = pygltflib.GLTF2().load_binary(str(path))
+        blob = bytearray(gltf.binary_blob() or b"")
+    elif ext == ".json":
+        gltf = pygltflib.GLTF2().load_json(str(path))
+        # Unlike a .glb, a plain-JSON glTF has no embedded binary chunk --
+        # binary_blob() is always empty here. The actual buffer bytes live
+        # wherever buffers[0].uri points (a data: URI in practice, since
+        # that's what our own upload validation requires -- see
+        # is_valid_gltf_json / classify_and_verify), and need decoding via
+        # get_data_from_buffer_uri rather than read directly.
+        if not gltf.buffers or not gltf.buffers[0].uri:
+            return False
+        blob = bytearray(gltf.get_data_from_buffer_uri(gltf.buffers[0].uri) or b"")
+    else:
+        return False
+
+    if not blob:
+        return False
+
+    position_accessor_indices = {
+        prim.attributes.POSITION
+        for mesh in gltf.meshes
+        for prim in mesh.primitives
+        if prim.attributes.POSITION is not None
+    }
+    if not position_accessor_indices:
+        return False
+
+    arrays = {idx: _read_vec3_accessor(blob, gltf, idx) for idx in position_accessor_indices}
+    combined = np.concatenate(list(arrays.values()), axis=0)
+    center = (combined.min(axis=0) + combined.max(axis=0)) / 2
+
+    if np.max(np.abs(center)) < 1.0:
+        return False
+
+    for idx, positions in arrays.items():
+        shifted = positions - center
+        _write_vec3_accessor(blob, gltf, idx, shifted)
+        gltf.accessors[idx].min = shifted.min(axis=0).tolist()
+        gltf.accessors[idx].max = shifted.max(axis=0).tolist()
+
+    if ext == ".glb":
+        gltf.set_binary_blob(bytes(blob))
+        gltf.save_binary(str(path))
+    else:
+        gltf.buffers[0].uri = "data:application/octet-stream;base64," + base64.b64encode(bytes(blob)).decode("ascii")
+        gltf.save_json(str(path))
+    return True

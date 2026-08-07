@@ -10,6 +10,7 @@ from accounts.models import User
 from audit.models import AuditLogEntry
 from audit.services import log_event
 from common.geotiff import read_geotiff_bounds, render_geotiff_to_png
+from common.glb import recenter_model_positions
 from common.storage import resolve_private_path
 from processing.models import ProcessingJob, ProcessingLog
 from processing.permissions import can_trigger_processing
@@ -221,6 +222,15 @@ def do_build_model(job: ProcessingJob) -> None:
         engine_cls = import_string(settings.PROCESSING_ENGINE)
         engine_cls().generate_mesh(survey, model_absolute)
         log(job, "model", "No 3D model uploaded; using placeholder.")
+
+    try:
+        if recenter_model_positions(model_absolute):
+            log(job, "model", "Re-centered model geometry to the origin for viewer precision.")
+    except Exception as exc:
+        # A model this can't parse (unusual glTF structure, etc.) still
+        # serves fine as-is -- centering is a viewer-quality improvement,
+        # not something worth failing the whole processing job over.
+        log(job, "model", f"Could not re-center model geometry: {exc}", level=ProcessingLog.Level.WARNING)
 
     survey.model_glb_path = model_relative
     survey.save(update_fields=["model_glb_path", "updated_at"])
