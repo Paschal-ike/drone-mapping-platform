@@ -2,8 +2,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from django.conf import settings
-from django.core.exceptions import ValidationError
+import pyvips
 from PIL import Image
 from pyproj import Transformer
 from pyproj.exceptions import CRSError
@@ -16,7 +15,7 @@ GEOGRAPHIC_TYPE_GEO_KEY = 2048
 PROJECTED_CS_TYPE_GEO_KEY = 3072
 USER_DEFINED = 32767
 
-MAX_DISPLAY_DIMENSION = 4096
+MAX_DISPLAY_DIMENSION = 8192
 
 
 @dataclass
@@ -98,41 +97,30 @@ def read_geotiff_bounds(path: Path) -> GeoTiffBounds | None:
     )
 
 
-def ensure_safe_to_decode(size: tuple[int, int]) -> None:
-    """
-    Pillow has no streaming/tiled decoder for arbitrary TIFF compression, so
-    rendering one to a web image needs the whole thing decoded into memory
-    at once. Raise before attempting that rather than let the process crash
-    with an unhelpful MemoryError partway through — see MAX_SAFE_DECODE_PIXELS.
-    """
-    width, height = size
-    pixel_count = width * height
-    if pixel_count > settings.MAX_SAFE_DECODE_PIXELS:
-        raise ValidationError(
-            f"This image is {pixel_count / 1e9:.2f} billion pixels — too large to safely decode into "
-            f"memory on this server (limit is {settings.MAX_SAFE_DECODE_PIXELS / 1e9:.2f} billion pixels). "
-            "Export a lower-resolution version, or raise MAX_SAFE_DECODE_PIXELS if this machine has more RAM."
-        )
-
-
 def render_geotiff_to_png(source_path: Path, dest_path: Path) -> None:
-    """
-    Downsamples a GeoTIFF and makes pure-black nodata borders (common for
-    corridor surveys — a diagonal flight path inside an axis-aligned raster)
-    transparent, saving a browser-displayable PNG for the Leaflet overlay.
+    # 1. Fast, low-memory thumbnail directly from disk file stream
+    small = pyvips.Image.thumbnail(
+        str(source_path), MAX_DISPLAY_DIMENSION,
+        height=MAX_DISPLAY_DIMENSION, size=pyvips.enums.Size.DOWN,
+    )
+    
+    # 2. Extract memory buffer into a NumPy structure
+    arr = np.ndarray(
+        buffer=small.write_to_memory(),
+        dtype=np.uint8,
+        shape=[small.height, small.width, small.bands],
+    )
+    
+    # 3. Force a true writable COPY to prevent "read-only memory" crashes
+    rgb = (arr[..., :3] if arr.shape[2] >= 3 else np.repeat(arr[..., :1], 3, axis=2)).copy()
+    
+    # 4. Construct RGBA matrix
+    rgba = np.dstack([rgb, np.full(rgb.shape[:2], 255, dtype=np.uint8)])
+    
+    # 5. Mask pure black edges transparently
+    black = (rgba[..., 0] == 0) & (rgba[..., 1] == 0) & (rgba[..., 2] == 0)
+    rgba[black, 3] = 0
+    
+    # 6. Save directly via Pillow
+    Image.fromarray(rgba, "RGBA").save(dest_path, "PNG")
 
-    Decodes as RGB (not RGBA) for the expensive full-resolution step, since
-    that's 25% less peak memory than RGBA — the alpha channel is only added
-    afterwards, once the image has already been downsampled to a few
-    thousand pixels wide and is cheap to work with.
-    """
-    with Image.open(source_path) as img:
-        ensure_safe_to_decode(img.size)
-        rgb = img.convert("RGB")
-        rgb.thumbnail((MAX_DISPLAY_DIMENSION, MAX_DISPLAY_DIMENSION))
-
-    rgba = rgb.convert("RGBA")
-    data = np.array(rgba)
-    black_areas = (data[..., 0] == 0) & (data[..., 1] == 0) & (data[..., 2] == 0)
-    data[black_areas, 3] = 0
-    Image.fromarray(data).save(dest_path, "PNG")

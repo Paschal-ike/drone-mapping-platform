@@ -4,7 +4,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from PIL import Image, UnidentifiedImageError
 
-from common.geotiff import ensure_safe_to_decode, read_geotiff_bounds
+from common.geotiff import read_geotiff_bounds
 from common.glb import is_valid_glb, is_valid_gltf_json
 
 
