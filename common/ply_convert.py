@@ -259,7 +259,14 @@ def _assemble_glb(primitives_data: list[tuple[np.ndarray, np.ndarray, bytes]], d
                     baseColorTexture=pygltflib.TextureInfo(index=texture_index),
                     metallicFactor=0.0,
                     roughnessFactor=1.0,
-                )
+                ),
+                # A photogrammetry mesh like this is a draped surface, not a
+                # closed watertight solid -- it has no consistent "outside",
+                # so a single-sided material (the glTF default) renders as
+                # invisible the moment the camera crosses to a triangle's
+                # back side, which happens easily zooming toward the center
+                # of a thin/elongated mesh like a scanned road or corridor.
+                doubleSided=True,
             )
         )
         material_index = len(materials) - 1
