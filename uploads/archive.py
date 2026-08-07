@@ -19,6 +19,7 @@ from pathlib import Path
 from django.conf import settings
 from django.core.exceptions import ValidationError
 
+from common.ply_convert import sniff_multi_texture_ply
 from common.storage import resolve_private_path
 
 _TILE_IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg"}
@@ -124,6 +125,22 @@ def harvest_tile_pyramid(pyramid_root: Path, survey_id: int) -> tuple[str, int, 
         shutil.copytree(zoom_dir, dest / zoom_dir.name)
 
     return relative_path, min_zoom, max_zoom
+
+
+def find_ply_models(root_dir: Path) -> list[tuple[Path, list[str]]]:
+    """Finds .ply files matching the multi-texture-atlas variant (see
+    common.ply_convert) anywhere in the extracted archive. Returns a list of
+    (ply_path, texture_filenames) pairs -- the textures are expected to sit
+    alongside the .ply, matching how DJI Terra and similar tools lay out a
+    textured export."""
+    matches = []
+    for path in root_dir.rglob("*.ply"):
+        if not path.is_file():
+            continue
+        texture_filenames = sniff_multi_texture_ply(path)
+        if texture_filenames:
+            matches.append((path, texture_filenames))
+    return matches
 
 
 def cleanup_staging(job_id: int) -> None:

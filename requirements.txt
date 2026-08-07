@@ -19,6 +19,11 @@ numpy>=2.0,<3.0
 # Linux, install via the system package manager (e.g. apt install libvips).
 pyvips>=3.1,<4.0
 
+# 3D: textured-PLY -> GLB conversion (see common/ply_convert.py)
+plyfile>=1.1,<2.0
+pygltflib>=1.16,<2.0
+pymeshlab>=2025.7,<2026.0
+
 # API
 djangorestframework>=3.15,<3.16
 drf-spectacular>=0.27,<0.28

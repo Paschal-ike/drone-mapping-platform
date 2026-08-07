@@ -1,4 +1,5 @@
 import hashlib
+import logging
 import uuid
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from django.utils import timezone
 from accounts.models import User
 from audit.models import AuditLogEntry
 from audit.services import log_event
+from common.ply_convert import convert_ply_to_glb
 from common.storage import resolve_private_path
 from surveys.models import DroneSurvey
 from surveys.services import transition_status
@@ -16,6 +18,8 @@ from uploads import archive
 from uploads.models import ArchiveImportJob, UploadedFile
 from uploads.permissions import can_upload_to_survey
 from uploads.validators import classify_and_verify, validate_upload_metadata
+
+logger = logging.getLogger(__name__)
 
 
 def _finalize_ingest(
@@ -209,6 +213,12 @@ def run_archive_import(job: ArchiveImportJob) -> None:
         for path in extract_dir.rglob("*"):
             if not path.is_file():
                 continue
+            if path.suffix.lower() == ".ply":
+                # Counted separately below (find_ply_models) -- avoid
+                # double-counting it here since it isn't in
+                # ALLOWED_UPLOAD_EXTENSIONS and would otherwise just fall
+                # through as an uncounted-as-kept "scan".
+                continue
             scanned += 1
             if path.suffix.lower() not in candidate_exts:
                 continue
@@ -217,6 +227,25 @@ def run_archive_import(job: ArchiveImportJob) -> None:
             )
             if record is not None:
                 kept += 1
+
+        for ply_path, texture_filenames in archive.find_ply_models(extract_dir):
+            scanned += 1
+            converted_glb = extract_dir / f"{ply_path.stem}_converted.glb"
+            try:
+                convert_ply_to_glb(ply_path, ply_path.parent, texture_filenames, converted_glb)
+                record = ingest_extracted_file(
+                    survey=survey,
+                    source_path=converted_glb,
+                    original_name=f"{ply_path.stem}.glb",
+                    uploaded_by=job.triggered_by,
+                )
+                if record is not None:
+                    kept += 1
+            except Exception:
+                # A single malformed/unusual PLY shouldn't sink an otherwise
+                # successful import -- the real deliverables scanned above
+                # are still worth keeping.
+                logger.exception("PLY-to-GLB conversion failed for %s (job %s)", ply_path, job.id)
 
         tile_found = False
         pyramid_root = archive.find_tile_pyramid(extract_dir)
