@@ -13,11 +13,17 @@ document.addEventListener("DOMContentLoaded", () => {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x14181d);
 
-  const camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.01, 1000);
+  // Aspect is a placeholder -- corrected by the ResizeObserver below before
+  // the first frame renders. Reading container.clientWidth/Height here
+  // synchronously is unreliable: on first load the container can still be
+  // 0x0 (layout not settled yet -- a stylesheet still loading, a web font
+  // reflow, etc.), producing a broken/invisible render that only "fixes
+  // itself" if something coincidentally fires a window resize event later
+  // (e.g. opening DevTools, which is why that appears to "fix" it).
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.01, 1000);
   camera.position.set(3, 3, 3);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setSize(container.clientWidth, container.clientHeight);
   renderer.setPixelRatio(window.devicePixelRatio);
   container.appendChild(renderer.domElement);
 
@@ -30,20 +36,39 @@ document.addEventListener("DOMContentLoaded", () => {
   scene.add(dirLight);
   scene.add(new THREE.GridHelper(10, 10, 0x444444, 0x2a2a2a));
 
+  // Fires immediately with the container's real current size as soon as
+  // observe() is called (even if nothing has "changed" yet), and again for
+  // any future size change -- window resize, fullscreen toggle, or a late
+  // layout settle -- unlike a window "resize" listener, which only catches
+  // the window itself resizing.
+  const resizeObserver = new ResizeObserver((entries) => {
+    const { width, height } = entries[0].contentRect;
+    if (width === 0 || height === 0) return;
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    renderer.setSize(width, height);
+  });
+  resizeObserver.observe(container);
+
   function frameObject(object) {
     const box = new THREE.Box3().setFromObject(object);
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
     const maxDim = Math.max(size.x, size.y, size.z) || 1;
-    camera.position.copy(center).add(new THREE.Vector3(maxDim, maxDim, maxDim));
-    // near/1000 rather than /100: a near-clip plane scaled too coarsely to
-    // an elongated model's largest dimension stops the camera from getting
-    // close enough to see fine detail long before OrbitControls' own zoom
-    // limit would -- the model just clips out of view instead.
-    camera.near = maxDim / 1000;
+
+    // Re-center the model itself at the origin -- don't just move the
+    // camera to a huge offset. This is what actually fixes precision loss
+    // with real-world/georeferenced coordinates.
+    object.position.sub(center);
+
+    camera.position.set(maxDim, maxDim, maxDim);
+    camera.near = maxDim / 100;
     camera.far = maxDim * 100;
     camera.updateProjectionMatrix();
-    controls.target.copy(center);
+
+    controls.target.set(0, 0, 0);
+    controls.minDistance = maxDim * 0.05;
+    controls.maxDistance = maxDim * 20;
     controls.update();
   }
 
@@ -82,14 +107,6 @@ document.addEventListener("DOMContentLoaded", () => {
       console.error("GLTFLoader error:", error);
     }
   );
-
-  function handleResize() {
-    camera.aspect = container.clientWidth / container.clientHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(container.clientWidth, container.clientHeight);
-  }
-  window.addEventListener("resize", handleResize);
-  container.addEventListener("fullscreenchange", handleResize);
 
   const fullscreenBtn = document.getElementById("viewer3d-fullscreen");
   if (fullscreenBtn) {
