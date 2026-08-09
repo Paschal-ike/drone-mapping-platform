@@ -16,10 +16,8 @@ document.addEventListener("DOMContentLoaded", () => {
   // Aspect is a placeholder -- corrected by the ResizeObserver below before
   // the first frame renders. Reading container.clientWidth/Height here
   // synchronously is unreliable: on first load the container can still be
-  // 0x0 (layout not settled yet -- a stylesheet still loading, a web font
-  // reflow, etc.), producing a broken/invisible render that only "fixes
-  // itself" if something coincidentally fires a window resize event later
-  // (e.g. opening DevTools, which is why that appears to "fix" it).
+  // 0x0 (layout not settled yet), producing a broken render that only
+  // "fixes itself" if something coincidentally fires a resize later.
   const camera = new THREE.PerspectiveCamera(50, 1, 0.01, 1000);
   camera.position.set(3, 3, 3);
 
@@ -37,10 +35,8 @@ document.addEventListener("DOMContentLoaded", () => {
   scene.add(new THREE.GridHelper(10, 10, 0x444444, 0x2a2a2a));
 
   // Fires immediately with the container's real current size as soon as
-  // observe() is called (even if nothing has "changed" yet), and again for
-  // any future size change -- window resize, fullscreen toggle, or a late
-  // layout settle -- unlike a window "resize" listener, which only catches
-  // the window itself resizing.
+  // observe() is called, and again for any future size change -- window
+  // resize, fullscreen toggle, or a late layout settle.
   const resizeObserver = new ResizeObserver((entries) => {
     const { width, height } = entries[0].contentRect;
     if (width === 0 || height === 0) return;
@@ -52,23 +48,35 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function frameObject(object) {
     const box = new THREE.Box3().setFromObject(object);
-    const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
-    const maxDim = Math.max(size.x, size.y, size.z) || 1;
+    const sphere = box.getBoundingSphere(new THREE.Sphere());
 
-    // Re-center the model itself at the origin -- don't just move the
-    // camera to a huge offset. This is what actually fixes precision loss
-    // with real-world/georeferenced coordinates.
+    // Re-center the model at the origin. Kept as a defensive fallback even
+    // after server-side recentering ships -- harmless no-op on an
+    // already-centered model, still protective for anything processed
+    // before that fix, or any upload path that bypasses it.
     object.position.sub(center);
 
-    camera.position.set(maxDim, maxDim, maxDim);
-    camera.near = maxDim / 100;
-    camera.far = maxDim * 100;
+    // Distance needed to fit the bounding sphere inside the camera's actual
+    // frustum -- accounts for FOV and current aspect ratio, unlike a fixed
+    // (maxDim, maxDim, maxDim) offset, which over- or under-frames
+    // elongated/thin models (e.g. a long survey strip) depending on
+    // container shape.
+    const vFov = THREE.MathUtils.degToRad(camera.fov);
+    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
+    const fitFov = Math.min(vFov, hFov);
+    const radius = sphere.radius || 1;
+    const distance = (radius / Math.sin(fitFov / 2)) * 1.2; // 1.2 = margin
+
+    const direction = new THREE.Vector3(1, 0.6, 1).normalize();
+    camera.position.copy(direction.multiplyScalar(distance));
+    camera.near = Math.max(distance / 1000, 0.001);
+    camera.far = distance * 100;
     camera.updateProjectionMatrix();
 
     controls.target.set(0, 0, 0);
-    controls.minDistance = maxDim * 0.05;
-    controls.maxDistance = maxDim * 20;
+    controls.minDistance = distance * 0.05;
+    controls.maxDistance = distance * 10;
     controls.update();
   }
 
